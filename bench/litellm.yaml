@@ -1,0 +1,11 @@
+# No database, and so no budgets: LiteLLM has less to do here than Baton.
+model_list:
+  - model_name: bench
+    litellm_params:
+      model: openai/fake
+      api_base: http://localhost:9000/openai
+      api_key: x
+general_settings:
+  master_key: sk-bench
+litellm_settings:
+  telemetry: false

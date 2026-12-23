@@ -1,0 +1,8 @@
+{"name":"no gateway, 20 per second","answers_per_second":20,"failed":0,"first_word_ms":{"p50":101.016,"p95":101.539,"p99":101.634},"whole_ms":{"p50":322.793,"p95":327.301,"p99":328.435}}
+{"name":"no gateway, at the limit","answers_per_second":4004.5333333333333,"failed":0,"first_word_ms":{"p50":10.232,"p95":74.293,"p99":120.125},"whole_ms":{"p50":12.034,"p95":83.302,"p99":129.369}}
+{"name":"baton, 20 per second","answers_per_second":19.3,"failed":0,"first_word_ms":{"p50":102.017,"p95":102.647,"p99":102.93},"whole_ms":{"p50":323.134,"p95":328.29,"p99":329.666}}
+{"name":"baton, at the limit","answers_per_second":2807.266666666667,"failed":0,"first_word_ms":{"p50":23.707,"p95":52.919,"p99":73.862},"whole_ms":{"p50":33.307,"p95":65.272,"p99":88.839}}
+{"name":"bifrost, 20 per second","answers_per_second":19.525,"failed":0,"first_word_ms":{"p50":102.346,"p95":103.036,"p99":103.48},"whole_ms":{"p50":323.673,"p95":327.929,"p99":329.317}}
+{"name":"bifrost, at the limit","answers_per_second":1055,"failed":0,"first_word_ms":{"p50":80.323,"p95":170.625,"p99":232.138},"whole_ms":{"p50":87.008,"p95":187.037,"p99":249.678}}
+{"name":"litellm, 20 per second","answers_per_second":19.35,"failed":0,"first_word_ms":{"p50":136.444,"p95":204.214,"p99":247.38},"whole_ms":{"p50":366.779,"p95":446.39,"p99":506.889}}
+{"name":"litellm, at the limit","answers_per_second":48,"failed":0,"first_word_ms":{"p50":1168.179,"p95":1481.52,"p99":1513.215},"whole_ms":{"p50":1730.159,"p95":4689.874,"p99":4929.428}}

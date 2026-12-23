@@ -1,0 +1,17 @@
+# The gateway as it would run in production: every request is checked against
+# two budgets and two rate limits in Redis.
+listen: ":8080"
+redis: redis://localhost:6379/1
+hedge: 0.05
+providers:
+  openai: {kind: openai, url: "http://localhost:9000/openai", key: x}
+routes:
+  bench: [{model: openai/fake, price: {input: 2, output: 10}}]
+teams:
+  bench:
+    budget: 1000000
+    per: month
+    requests_per_minute: 100000000
+    tokens_per_minute: 1000000000
+    keys: # "bench"
+      - {name: bench, sha256: 1b32c28cb38c05480eccc1bd60ff97029b57a05c96718b96dad7e9d84894f549, budget: 1000000, per: month, requests_per_minute: 100000000}

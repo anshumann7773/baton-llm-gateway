@@ -1,0 +1,17 @@
+{
+  "client": { "enable_logging": false, "enforce_auth_on_inference": false },
+  "framework": {
+    "pricing": {
+      "pricing_url": "file:///app/data/prices.json",
+      "model_parameters_url": "file:///app/data/parameters.json",
+      "mcp_library_sync_interval": 0
+    }
+  },
+  "providers": {
+    "openai": {
+      "keys": [{ "name": "fake", "value": "x", "models": ["*"], "weight": 1.0 }],
+      "network_config": { "base_url": "http://localhost:9000/openai" },
+      "concurrency_and_buffer_size": { "concurrency": 2000, "buffer_size": 5000 }
+    }
+  }
+}
