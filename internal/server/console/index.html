@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Baton</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%231e5bb8'/><rect x='2' y='6.5' width='12' height='3' rx='1.5' fill='%23ffd43b' transform='rotate(-35 8 8)'/></svg>">
+<link rel="stylesheet" href="style.css">
+<script src="console.js" type="module"></script>
+</head>
+<body>
+<form id="login" hidden>
+  <h1>Baton</h1>
+  <label for="admin">Admin key</label>
+  <input id="admin" type="password" autocomplete="current-password" required>
+  <p id="login-problem" role="alert"></p>
+  <button>Open the console</button>
+</form>
+
+<main id="console" hidden>
+  <header>
+    <h1>Baton</h1>
+    <p id="summary" role="status"></p>
+  </header>
+
+  <section id="track" aria-label="Requests in the last 30 seconds">
+    <div id="lanes"></div>
+    <canvas id="field" role="img" aria-label="Every line is an answer being written. It changes lanes when another provider takes over. The table below lists the same requests."></canvas>
+    <ul id="legend">
+      <li><svg width="34" height="8"><path d="M1 4h32" class="waiting"/></svg>waiting for the first word</li>
+      <li><svg width="34" height="8"><path d="M1 4h32" class="writing"/></svg>writing</li>
+      <li><svg width="34" height="8"><path d="M1 4h32" class="taken"/></svg>taken over from another provider</li>
+      <li><svg width="10" height="10"><path d="M2 2l6 6M8 2l-6 6" class="failed"/></svg>failed</li>
+    </ul>
+  </section>
+
+  <div id="below">
+    <section id="ask">
+      <h2>Ask, then cut the line</h2>
+      <form id="question-form">
+        <textarea id="question" rows="2" aria-label="Question" required>Explain how a relay race works.</textarea>
+        <div class="row">
+          <label>Model <select id="route"></select></label>
+          <label>Key <input id="key" type="password" autocomplete="off" required></label>
+          <button>Ask</button>
+          <button type="button" id="cut" disabled>Cut off the provider</button>
+        </div>
+      </form>
+      <div id="answer" aria-live="polite"></div>
+      <ol id="writers"></ol>
+    </section>
+
+    <section id="budgets">
+      <h2>Budgets</h2>
+      <ul id="teams"></ul>
+      <p class="note">The striped part is set aside for answers still being written, at the most they can cost.</p>
+    </section>
+  </div>
+
+  <section id="requests">
+    <h2>Latest requests</h2>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Team</th><th>Model</th><th>Answered by</th><th class="number">Tokens</th><th class="number">Cost</th><th class="number">Time</th><th>Result</th></tr></thead>
+        <tbody id="log"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+</body>
+</html>

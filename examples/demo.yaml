@@ -1,0 +1,37 @@
+# A gateway in front of three fake providers. Start it with: make demo
+# The keys are baton-demo-search and baton-demo-support, the admin key is demo.
+listen: ":8080"
+redis: ${REDIS_URL}
+admin_key: demo
+hedge: 0.05
+timeouts: {first_word: 5s, silence: 3s, total: 2m}
+max_tokens: {default: 1000, most: 8000}
+
+providers:
+  openai:    {kind: openai,    url: "${FAKELLM}/openai"}
+  anthropic: {kind: anthropic, url: "${FAKELLM}/anthropic"}
+  local:     {kind: ollama,    url: "${FAKELLM}/ollama"}
+
+routes:
+  smart:
+    - {model: anthropic/claude-opus-5-6, price: {input: 4, output: 20, cache_read: 0.2}}
+    - {model: openai/gpt-6.2-sol,        price: {input: 2, output: 10, cache_read: 0.1}}
+    - {model: local/qwen3,               price: {input: 0, output: 0}}
+  fast:
+    - {model: openai/gpt-6-luna,          price: {input: 0.1, output: 0.5, cache_read: 0.01}}
+    - {model: anthropic/claude-haiku-5-5, price: {input: 0.1, output: 0.5}}
+    - {model: local/qwen3,                price: {input: 0, output: 0}}
+
+teams:
+  search:
+    budget: 5
+    per: day
+    requests_per_minute: 600
+    keys:
+      - {name: backend, sha256: fe835ecffc03b1b559f17c744338fe1975a176ecd1d7229d576e79a519dd8227}
+  support:
+    budget: 0.25
+    per: day
+    tokens_per_minute: 200000
+    keys:
+      - {name: chatbot, sha256: 60323b7e5a2e39b8fe3a267bc28791640cca86c684c265b94166f38083237c29, budget: 0.2, per: day}
