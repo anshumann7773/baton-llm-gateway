@@ -1,0 +1,50 @@
+# The gateway with everything around it, and fake providers and clients, so that
+# there is something to see: docker compose up
+#
+#   http://localhost:8080/console/#admin=demo&key=baton-demo-search   the console
+#   http://localhost:3000                                             Grafana
+#   http://localhost:16686                                            traces in Jaeger
+services:
+  baton:
+    build: .
+    ports: ["8080:8080"]
+    volumes: ["./examples/demo.yaml:/etc/baton.yaml:ro"]
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      FAKELLM: http://fakellm:9000
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+    depends_on: [redis, fakellm]
+
+  fakellm:
+    build: .
+    entrypoint: ["fakellm"]
+    command: ["-gateway", "http://baton:8080", "-keys", "baton-demo-search,baton-demo-support", "-length", "120"]
+    ports: ["9000:9000"]
+
+  redis:
+    image: redis:8-alpine
+    # Every write goes to disk within a second, because budgets are kept here.
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: ["redis:/data"]
+
+  prometheus:
+    image: prom/prometheus:latest
+    volumes: ["./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+
+  grafana:
+    image: grafana/grafana:latest
+    ports: ["3000:3000"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /dashboards/baton.json
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/dashboards:ro
+
+  jaeger:
+    image: jaegertracing/jaeger:latest
+    ports: ["16686:16686"]
+
+volumes:
+  redis:
