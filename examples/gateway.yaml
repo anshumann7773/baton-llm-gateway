@@ -1,0 +1,66 @@
+# A gateway for real providers. Copy it, change what you need, then:
+#
+#   baton check -config baton.yaml     finds mistakes in the file
+#   baton key                          makes a key for a client, and its hash
+#   baton -config baton.yaml
+listen: ":8080"
+
+# Budgets and rate limits are kept here, so several gateways can share them.
+# Without this line they are kept in memory: fine for one gateway, but it
+# forgets what was spent when it restarts.
+redis: ${REDIS_URL}
+# What to do while Redis can't be reached: refuse requests, or allow them
+# without checking any limit.
+when_redis_fails: refuse
+
+# Opens the console and the fire drills. Leave it out to switch both off.
+admin_key: ${BATON_ADMIN_KEY}
+
+# If the first word takes longer than usual, ask the next model too and take the
+# faster one. This share of the requests may cost twice. 0 switches it off.
+hedge: 0.02
+
+timeouts:
+  first_word: 30s # then the next model is asked
+  silence: 20s    # the longest pause within an answer
+  total: 10m
+
+max_tokens:
+  default: 4096   # for requests that don't say
+  most: 32000
+
+providers:
+  openai:    {kind: openai,    url: https://api.openai.com/v1, key: "${OPENAI_API_KEY}"}
+  anthropic: {kind: anthropic, url: https://api.anthropic.com, key: "${ANTHROPIC_API_KEY}"}
+  local:     {kind: ollama,    url: "${OLLAMA_URL}"}
+  # Anything else that speaks OpenAI's format works as well, for example vLLM:
+  # own:     {kind: openai,    url: http://gpu-box:8000/v1}
+
+# Clients ask for a route as if it were a model. The models are tried in this
+# order. Prices are in dollars per million tokens; please check them.
+routes:
+  smart:
+    - {model: anthropic/claude-opus-5-6, price: {input: 4, output: 20, cache_read: 0.2}}
+    - {model: openai/gpt-6.2-sol, price: {input: 2, output: 10, cache_read: 0.1}}
+  cheap:
+    - {model: openai/gpt-6-luna, price: {input: 0.1, output: 0.5, cache_read: 0.01}}
+    - {model: anthropic/claude-haiku-5-5, price: {input: 0.1, output: 0.5}}
+    # Costs nothing and still answers when the internet doesn't.
+    - {model: local/qwen3:8b, price: {input: 0, output: 0}, first_word: 60s}
+
+# Limits hold for the team as a whole. A key can have tighter ones of its own.
+teams:
+  search:
+    budget: 200
+    per: month
+    requests_per_minute: 600
+    tokens_per_minute: 1000000
+    keys:
+      # This hash belongs to no key. Put in your own.
+      - {name: backend, sha256: "0000000000000000000000000000000000000000000000000000000000000000"}
+  interns:
+    routes: [cheap]
+    budget: 5
+    per: day
+    keys:
+      - {name: anna, sha256: "0000000000000000000000000000000000000000000000000000000000000001", budget: 1, per: day}
