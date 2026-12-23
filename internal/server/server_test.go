@@ -212,7 +212,8 @@ func TestWholeAnswer(t *testing.T) {
 		}
 	}
 	json.Unmarshal([]byte(raw), &c)
-	if c.Choices[0].Message.Content != fake.Answer("hi", length) || c.Choices[0].FinishReason != "stop" || c.Usage.CompletionTokens != length {
+	want := fake.Answer("hi", length)
+	if c.Choices[0].Message.Content != want || c.Choices[0].FinishReason != "stop" || c.Usage.CompletionTokens != len(strings.Fields(want)) {
 		t.Fatal(raw)
 	}
 	if header.Get("X-Baton-Target") != "openai/m" {

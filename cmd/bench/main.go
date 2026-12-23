@@ -58,7 +58,7 @@ func main() {
 	flag.Parse()
 
 	body, _ := json.Marshal(map[string]any{"model": *model, "stream": true, "max_tokens": 200,
-		"messages": []any{map[string]any{"role": "user", "content": strings.Repeat("What does the river say? ", 20)}}})
+		"messages": []any{map[string]any{"role": "user", "content": strings.Repeat("How does a relay race work? ", 20)}}})
 	ask := func() result { return ask(*url+"/chat/completions", *key, body) }
 
 	from := time.Now().Add(*warmUp)

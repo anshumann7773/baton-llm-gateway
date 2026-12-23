@@ -37,7 +37,7 @@ type Faults struct {
 type Provider struct {
 	FirstWord time.Duration
 	PerToken  time.Duration
-	Length    int // of the answers, in tokens
+	Length    int // of the answers in tokens, at least
 
 	mu     sync.Mutex
 	faults Faults
@@ -253,34 +253,46 @@ func text(raw json.RawMessage) string {
 	return plain
 }
 
-var words = strings.Fields(`the river bends where old stones keep the cold and every boat that
-passes learns to wait for water light returns in slow gold bands across the reeds while someone on
-the far bank calls a name twice then laughs because the echo answers first a heron lifts and the
-whole surface forgets what it was holding by evening the bridge lamps draw long ladders down into
-the dark and nobody climbs them`)
+// What the fake models know. Any order of these sentences makes sense, more or
+// less.
+var sentences = strings.Split(`A relay race is run by a team, one runner after the other.
+Each of the four runners covers a quarter of the distance.
+The runners pass on a baton, and it has to go around the whole track.
+A baton is a smooth hollow tube, about 30 centimetres long.
+The handover must happen inside a zone of 30 metres.
+Whoever drops the baton may pick it up again, but the race is usually lost by then.
+In the sprint relay the next runner starts before the baton arrives and doesn't look back.
+The incoming runner calls out, and the other one stretches a hand behind.
+A good handover happens at full speed, so a team can be faster than its four runners are alone.
+Many teams hand over without a word, because they have practised it a hundred times.
+The fastest starter often runs first, because only that runner begins from the blocks.
+The second and the fourth runner carry the baton in the left hand.
+The last runner is called the anchor and is often the fastest of the four.
+Over four times 400 metres the runners look back, because the one who arrives is tired.
+A handover outside the zone gets the whole team disqualified.
+What counts is where the baton is, not where the runner's feet are.
+Relays have been part of the Olympic Games since 1908.
+The mixed relay, with two women and two men, was added in 2021.
+Coaches mark the track with tape, so that a runner knows when to set off.
+Four good runners who trust each other often beat four better ones who don't.`, "\n")
 
-// Answer is what every fake provider says to a question.
+// Answer is what every fake provider says to a question. It has about length
+// words, up to the end of a sentence.
 func Answer(question string, length int) string {
 	h := fnv.New64a()
 	h.Write([]byte(question))
 	random := rand.New(rand.NewPCG(h.Sum64(), 1))
-	var b strings.Builder
-	sentence := 0
-	for i := range length {
-		word := words[random.IntN(len(words))]
-		if sentence == 0 {
-			if i > 0 {
-				b.WriteString(". ")
-			}
-			word = strings.ToUpper(word[:1]) + word[1:]
-			sentence = 6 + random.IntN(9)
-		} else {
-			b.WriteByte(' ')
+	var said []string
+	var order []int
+	for words := 0; words < length; {
+		if len(order) == 0 {
+			order = random.Perm(len(sentences))
 		}
-		sentence--
-		b.WriteString(word)
+		next := sentences[order[0]]
+		said, order = append(said, next), order[1:]
+		words += len(strings.Fields(next))
 	}
-	return b.String() + "."
+	return strings.Join(said, " ")
 }
 
 // tokens splits a text before each space, as tokenizers mostly do.
