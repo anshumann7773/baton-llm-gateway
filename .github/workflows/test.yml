@@ -1,0 +1,28 @@
+name: Test
+on: [push, pull_request]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:8-alpine
+        ports: ["6379:6379"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: {go-version-file: go.mod}
+      - run: make test
+        env: {REDIS_URL: "redis://localhost:6379/0"}
+
+  # The official OpenAI and Anthropic clients against the whole thing in Docker.
+  clients:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose up --detach --build baton
+      - run: pip install openai anthropic
+      - run: curl --retry 30 --retry-delay 1 --retry-all-errors http://localhost:8080/healthz
+      - run: make check-clients
+      - if: failure()
+        run: docker compose logs
