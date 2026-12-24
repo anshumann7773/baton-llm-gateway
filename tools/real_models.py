@@ -76,11 +76,6 @@ def result(text):
     return float(numbers[-1].replace(",", "")) if numbers else None
 
 
-def everywhere(work, items):
-    with concurrent.futures.ThreadPoolExecutor(args.parallel) as pool:
-        return list(pool.map(work, items))
-
-
 server = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), Provider)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 
@@ -105,52 +100,67 @@ providers:
 """)
 config.flush()
 
+saving = threading.Lock()
+
 
 def save():
-    with open(args.out, "w") as out:
+    with saving, open(args.out, "w") as out:
         for row in rows:
             print(json.dumps(row, ensure_ascii=False), file=out)
+
+
+def fill(name, work):
+    """Does the work for every question that doesn't have it yet."""
+    print(name, flush=True)
+    def one(row):
+        if name not in row:
+            row[name] = work(row)
+            save()
+    with concurrent.futures.ThreadPoolExecutor(args.parallel) as pool:
+        list(pool.map(one, rows))
 
 
 gateway = subprocess.Popen(["bin/baton", "-config", config.name], stderr=subprocess.DEVNULL)
 time.sleep(1)
 
 try:
-    chosen = random.Random(1).sample(pathlib.Path(args.questions).read_text().splitlines(), args.count)
-    rows = [{"number": n, "question": q["question"], "right": float(q["answer"].split("####")[1].replace(",", ""))}
-            for n, q in enumerate(map(json.loads, chosen))]
+    out = pathlib.Path(args.out)
+    if out.exists():  # it was interrupted, so go on from there
+        rows = [json.loads(line) for line in out.read_text().splitlines()]
+    else:
+        chosen = random.Random(1).sample(pathlib.Path(args.questions).read_text().splitlines(), args.count)
+        rows = [{"number": n, "question": q["question"], "right": float(q["answer"].split("####")[1].replace(",", ""))}
+                for n, q in enumerate(map(json.loads, chosen))]
 
-    def whole(model):
-        def work(row):
+    for model in (args.first, args.second):
+        def whole(row):
             text, finish = ask("http://127.0.0.1:8090", model, row["question"])
-            row[model] = {"text": text, "finish": finish, "right": result(text) == row["right"]}
-        print(f"{model}, uninterrupted", flush=True)
-        everywhere(work, rows)
-        save()
+            answer = {"text": text, "finish": finish, "right": result(text) == row["right"]}
+            if model == args.first:
+                answer["pieces"] = pieces[row["question"]]
+            return answer
+        fill(model, whole)
 
-    whole(args.first)
-    whole(args.second)
     where = random.Random(2)
     for row in rows:
-        all_pieces = pieces[row["question"]]
+        all_pieces = row[args.first]["pieces"]
         begun = all_pieces[:where.randint(1, len(all_pieces) - 1)]
         cuts[row["question"]] = begun
         row["cut"] = len("".join(begun))
 
     for way, (_, prefill) in WAYS.items():
-        def work(row):
+        def rest(row):
             text, finish = ask("http://127.0.0.1:8090", f"{way} {row['number']}", row["question"])
             said, asked = raw[row["question"], way]
             begun = row[args.first]["text"][:row["cut"]]
             assert asked[1]["content"] == begun and text.startswith(begun)
-            row[way] = {"text": text, "finish": finish, "right": result(text) == row["right"],
-                        "identical": text == row[args.first]["text"]}
+            answer = {"text": text, "finish": finish, "right": result(text) == row["right"],
+                      "identical": text == row[args.first]["text"]}
             if not prefill:
                 last_words = asked[-1]["content"].split("were:\n\n", 1)[1].split("\n\nThen it was cut off")[0]
-                row[way] |= {"said": said, "last_words": last_words, "repeated": last_words in said}
-        print(way, flush=True)
-        everywhere(work, rows)
-        save()
+                answer |= {"said": said, "last_words": last_words, "repeated": last_words in said}
+            return answer
+        fill(way, rest)
 finally:
     gateway.terminate()
 

@@ -20,6 +20,17 @@ Written in Go, with Redis, Prometheus, OpenTelemetry and Grafana.
 
 **With fake providers that break in every way they can:** they refuse, stall, cut the line, send errors in the middle or ignore the request to repeat the last words. A quarter of all calls fail. Of 1,280 answers, 1,257 arrived whole, to the letter. The other 23 ended with a clear error, because all three providers had failed. The gateway's books were 2 to 4% above the providers' bills. This test runs with every change.
 
+**With real models:** Qwen2.5 1.5B answered 40 school maths questions and was cut off at a random place in each answer. Gemma 3 4B finished them.
+
+| | Correct answers |
+|---|---:|
+| Qwen alone | 20 of 40 |
+| Gemma alone | 30 of 40 |
+| Qwen, cut off, then Gemma carries on from the last character | 25 of 40 |
+| Qwen, cut off, then Gemma is asked to repeat the last words | 23 of 40 |
+
+So changing the model in the middle did no harm here, though 40 questions are too few for small differences. These models are small, and Gemma repeated the last words exactly only 21 times. Even so, a look at all 40 joins found only one where Baton cut in the wrong place: a formula is there twice. In a few others Gemma itself went on a little abruptly. In two answers Gemma only repeated the words and stopped. Baton now notices this and asks the next model. All answers are in [results](results/real_models.jsonl), and [real_models.py](tools/real_models.py) repeats the test.
+
 **Compared with other gateways**, all on the same two processor cores, in front of the same fake provider that streams answers of 40 tokens:
 
 | | Added to the first word | Slowest 1% | Answers per second at the limit |
