@@ -23,7 +23,7 @@ parser.add_argument("questions", help="GSM8K's test.jsonl")
 parser.add_argument("--first", required=True, help="the model that is cut off")
 parser.add_argument("--second", required=True, help="the other model")
 parser.add_argument("--ollama", default="http://localhost:11434")
-parser.add_argument("--count", type=int, default=100)
+parser.add_argument("--count", type=int, default=40)
 parser.add_argument("--parallel", type=int, default=4)
 parser.add_argument("--out", default="results/real_models.jsonl")
 args = parser.parse_args()
@@ -104,6 +104,14 @@ providers:
     keys: [{{name: test, sha256: fe835ecffc03b1b559f17c744338fe1975a176ecd1d7229d576e79a519dd8227}}]
 """)
 config.flush()
+
+
+def save():
+    with open(args.out, "w") as out:
+        for row in rows:
+            print(json.dumps(row, ensure_ascii=False), file=out)
+
+
 gateway = subprocess.Popen(["bin/baton", "-config", config.name], stderr=subprocess.DEVNULL)
 time.sleep(1)
 
@@ -118,6 +126,7 @@ try:
             row[model] = {"text": text, "finish": finish, "right": result(text) == row["right"]}
         print(f"{model}, uninterrupted", flush=True)
         everywhere(work, rows)
+        save()
 
     whole(args.first)
     whole(args.second)
@@ -141,12 +150,9 @@ try:
                 row[way] |= {"said": said, "last_words": last_words, "repeated": last_words in said}
         print(way, flush=True)
         everywhere(work, rows)
+        save()
 finally:
     gateway.terminate()
-
-with open(args.out, "w") as out:
-    for row in rows:
-        print(json.dumps(row, ensure_ascii=False), file=out)
 
 for name in (args.first, args.second, *WAYS):
     line = f"{name:16} right {sum(r[name]['right'] for r in rows):3} of {len(rows)}"
