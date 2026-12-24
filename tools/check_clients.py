@@ -11,7 +11,7 @@ import anthropic
 import openai
 
 URL, KEY = "http://localhost:8080", "baton-demo-search"
-QUESTION = [{"role": "user", "content": "Tell me about the river"}]
+QUESTION = [{"role": "user", "content": "How does a relay race work?"}]
 TOOL_QUESTION = [{"role": "user", "content": "Use the tool"}]
 SCHEMA = {"type": "object", "properties": {"question": {"type": "string"}}}
 

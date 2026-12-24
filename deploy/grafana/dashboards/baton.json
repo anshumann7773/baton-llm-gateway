@@ -58,7 +58,7 @@
   },
   {
    "id": 2,
-   "title": "Calls to providers that failed",
+   "title": "Failed calls",
    "description": "What the clients would have noticed without a gateway",
    "type": "stat",
    "datasource": {

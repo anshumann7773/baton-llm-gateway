@@ -41,7 +41,7 @@ p95 = "histogram_quantile(0.95, sum by (le, {by}) (rate({name}_bucket{rate})))"
 panels = [
     panel("Answered", [('sum(rate(baton_requests_total{result="answered"}[5m])) / sum(rate(baton_requests_total{result=~"answered|failed"}[5m]))', "")],
           0, 0, 5, 4, "stat", "percentunit", "Of the requests that were let in, in the last 5 minutes"),
-    panel("Calls to providers that failed", [(f"sum(rate(baton_legs_total{{{BAD_LEGS}}}[5m])) / sum(rate(baton_legs_total[5m]))", "")],
+    panel("Failed calls", [(f"sum(rate(baton_legs_total{{{BAD_LEGS}}}[5m])) / sum(rate(baton_legs_total[5m]))", "")],
           5, 0, 5, 4, "stat", "percentunit", "What the clients would have noticed without a gateway"),
     panel("Handovers", [("sum(increase(baton_handovers_total[1h]))", "")], 10, 0, 5, 4, "stat", "none",
           "Answers finished by another provider, in the last hour"),
