@@ -13,7 +13,9 @@ services:
       REDIS_URL: redis://redis:6379/0
       FAKELLM: http://fakellm:9000
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
-    depends_on: [redis, fakellm]
+    depends_on:
+      redis: {condition: service_healthy}
+      fakellm: {condition: service_started}
 
   fakellm:
     build: .
@@ -26,6 +28,7 @@ services:
     # Every write goes to disk within a second, because budgets are kept here.
     command: ["redis-server", "--appendonly", "yes"]
     volumes: ["redis:/data"]
+    healthcheck: {test: ["CMD", "redis-cli", "ping"], interval: 1s, retries: 30}
 
   prometheus:
     image: prom/prometheus:latest

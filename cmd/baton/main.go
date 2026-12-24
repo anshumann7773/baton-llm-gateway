@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
+	"github.com/redis/go-redis/v9/logging"
 
 	"github.com/anshumann7773/baton-llm-gateway/internal/config"
 	"github.com/anshumann7773/baton-llm-gateway/internal/limits"
@@ -80,6 +81,7 @@ func serve(path string) error {
 		if err != nil {
 			return fmt.Errorf("redis: %w", err)
 		}
+		logging.Disable() // each failed request is in the gateway's own log
 		client := redis.NewClient(options)
 		defer client.Close()
 		store = limits.NewRedis(client, "baton")
