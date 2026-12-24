@@ -289,6 +289,24 @@ func TestRequestLimit(t *testing.T) {
 	}
 }
 
+// Ollama can't fetch images. That must neither fail the request nor count
+// against Ollama.
+func TestImageTheFirstModelCannotRead(t *testing.T) {
+	g := start(t, func(c *config.Config) {
+		c.Routes["smart"] = append(c.Routes["ollama"], c.Routes["openai"]...)
+	})
+	for range 8 {
+		code, header, raw := g.post(t, paths[0], `{"model": "smart", "messages": [{"role": "user", "content": [
+			{"type": "text", "text": "What is this?"}, {"type": "image_url", "image_url": {"url": "https://example.com/a.png"}}]}]}`)
+		if code != http.StatusOK || header.Get("X-Baton-Target") != "openai/m" {
+			t.Fatal(code, header, raw)
+		}
+	}
+	if _, header, raw := g.post(t, paths[0], body("smart", "hello", false)); header.Get("X-Baton-Target") != "ollama/m" {
+		t.Fatal(header, raw)
+	}
+}
+
 func TestAllProvidersDown(t *testing.T) {
 	g := start(t, nil)
 	for _, f := range g.fakes {

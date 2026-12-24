@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"iter"
 	"net/http"
+	"slices"
 
 	"github.com/anshumann7773/baton-llm-gateway/internal/chat"
 )
@@ -35,6 +36,10 @@ type ollamaLine struct {
 
 func (p ollama) Stream(ctx context.Context, model Model, req *chat.Request) iter.Seq2[chat.Event, error] {
 	return func(yield func(chat.Event, error) bool) {
+		if hasLinkedImage(req) {
+			yield(chat.Event{}, &Error{Kind: Unsuited, Message: "Ollama can't fetch an image from a link"})
+			return
+		}
 		header := http.Header{}
 		if p.key != "" {
 			header.Set("Authorization", "Bearer "+p.key)
@@ -124,6 +129,12 @@ func ollamaBody(model Model, req *chat.Request) map[string]any {
 		}
 	}
 	return body
+}
+
+func hasLinkedImage(req *chat.Request) bool {
+	return slices.ContainsFunc(req.Messages, func(m chat.Message) bool {
+		return slices.ContainsFunc(m.Parts, func(p chat.Part) bool { return p.Image != nil && p.Image.Data == "" })
+	})
 }
 
 func ollamaMessages(req *chat.Request) []any {

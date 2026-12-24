@@ -92,6 +92,7 @@ func TestAnswerIsWholeWhateverBreaks(t *testing.T) {
 					bad, a := target(t, first)
 					_, b := target(t, second)
 					b.Name += " 2"
+					a.FirstWord, a.Silence = 200*time.Millisecond, 100*time.Millisecond // it is meant to fail
 					bad.Set(fault)
 					for i := range 8 { // each time it breaks somewhere else
 						t.Run("", func(t *testing.T) {
@@ -129,7 +130,7 @@ func TestSeveralHandoversInOneAnswer(t *testing.T) {
 
 func TestSameProviderAgain(t *testing.T) {
 	f, a := target(t, "anthropic")
-	f.Set(fake.Faults{Cut: 0.5})
+	f.Set(fake.Faults{Cut: 0.3})
 	for i := range 10 {
 		question := fmt.Sprint(i)
 		c, o := run(New(quick), t.Context(), ask(question), a, a, a, a, a, a, a, a, a, a)

@@ -98,7 +98,7 @@ func (h *Health) record(target string, err error) {
 	defer h.mu.Unlock()
 	c := h.condition(target)
 	var cause *provider.Error
-	if errors.As(err, &cause) && !cause.WorthAnotherTry() {
+	if errors.As(err, &cause) && (!cause.WorthAnotherTry() || cause.Kind == provider.Unsuited) {
 		return // says nothing about the provider
 	}
 	c.recent = append(c.recent, err != nil)

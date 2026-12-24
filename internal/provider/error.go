@@ -24,6 +24,10 @@ const (
 	CutOff        Kind = "cut_off" // the connection ended before the answer did
 	Misconfigured Kind = "misconfigured"
 
+	// The provider can't do what this request needs, but another one might. This
+	// says nothing about how the provider is doing.
+	Unsuited Kind = "unsuited"
+
 	// The request itself is at fault, and would fail anywhere.
 	BadRequest Kind = "bad_request"
 
@@ -52,7 +56,7 @@ func (e *Error) WorthAnotherTry() bool { return e.Kind != BadRequest && e.Kind !
 // saw it.
 func (e *Error) Unbilled() bool {
 	switch e.Kind {
-	case Overloaded, RateLimited, Unreachable, Misconfigured, BadRequest:
+	case Overloaded, RateLimited, Unreachable, Misconfigured, Unsuited, BadRequest:
 		return true
 	case ServerError:
 		return e.Status != 0
