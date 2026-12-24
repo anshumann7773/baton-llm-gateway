@@ -94,6 +94,9 @@ type Text string
 var variable = regexp.MustCompile(`\$\{(\w+)\}`)
 
 func (t *Text) UnmarshalYAML(node *yaml.Node) error {
+	if node.Kind != yaml.ScalarNode {
+		return fmt.Errorf("line %d: a text is needed here, not a list or a map", node.Line)
+	}
 	var missing error
 	*t = Text(variable.ReplaceAllStringFunc(node.Value, func(match string) string {
 		name := match[2 : len(match)-1]
@@ -168,6 +171,9 @@ func (c *Config) check() error {
 			if t.Price != nil && t.Price.Long != nil && (t.Price.Long.Above <= 0 || t.Price.Long.Input < t.Price.Input || t.Price.Long.Output < t.Price.Output) {
 				problem("route %s: %s has prices for long requests, which need above, input and output, and can't be lower than the others", name, t.Model)
 			}
+			if t.Price != nil && t.Price.Negative() {
+				problem("route %s: %s has a negative price", name, t.Model)
+			}
 			if t.Price == nil {
 				problem("route %s: %s has no price. For a model that costs nothing write: price: {input: 0, output: 0}", name, t.Model)
 			}
@@ -192,10 +198,11 @@ func (c *Config) check() error {
 			if raw, err := hex.DecodeString(key.SHA256); err != nil || len(raw) != 32 {
 				problem("%s: sha256 must be 64 hex digits. The command \"baton key\" makes a key and its hash", where)
 			}
-			if other := seen[key.SHA256]; other != "" {
+			hash := strings.ToLower(key.SHA256)
+			if other := seen[hash]; other != "" {
 				problem("%s has the same key as %s", where, other)
 			}
-			seen[key.SHA256] = where
+			seen[hash] = where
 		}
 	}
 	return errors.Join(problems...)

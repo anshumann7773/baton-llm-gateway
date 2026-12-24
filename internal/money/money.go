@@ -44,6 +44,11 @@ type LongPrices struct {
 	Prices `yaml:",inline"`
 }
 
+// Negative tells whether any price is below zero.
+func (p Prices) Negative() bool {
+	return min(p.Input, p.Output, p.CacheRead, p.CacheWrite, p.CacheWriteLong) < 0 || p.Long != nil && p.Long.Negative()
+}
+
 // forInput returns the prices for a request with that much input.
 func (p Prices) forInput(tokens int) Prices {
 	if p.Long != nil && tokens > p.Long.Above {

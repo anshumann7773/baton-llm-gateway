@@ -73,6 +73,9 @@ func TestMistakes(t *testing.T) {
 		"key in the clear":    {hash, "my-secret-key", "64 hex digits"},
 		"variable not set":    {"HOST_FOR_TEST", "NOT_SET_ANYWHERE", "NOT_SET_ANYWHERE is not set"},
 		"negative limit":      {"12.5", "-1", "negative"},
+		"negative price":      {"input: 0", "input: -3", "negative"},
+		"list for a text":     {`url: "http://${HOST_FOR_TEST}:11434"`, "url: [a, b]", "line 3"},
+		"same key twice":      {"keys: [", "keys: [{name: other, sha256: " + strings.ToUpper(hash) + "}, ", "the same key as"},
 		"route that's absent": {"budget: 12.5", "budget: 12.5\n    routes: [large]", `no route "large"`},
 	} {
 		t.Run(name, func(t *testing.T) {
