@@ -33,7 +33,7 @@ func explain(err error) problem {
 	var failed *provider.Error
 	if errors.As(err, &failed) {
 		switch failed.Kind {
-		case provider.BadRequest:
+		case provider.BadRequest, provider.Unsuited:
 			return problem{status: http.StatusBadRequest, code: "invalid_request_error", message: failed.Message}
 		case provider.RateLimited, provider.Overloaded:
 			return problem{status: http.StatusServiceUnavailable, code: "overloaded_error",

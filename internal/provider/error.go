@@ -26,7 +26,7 @@ const (
 
 	// The provider can't do what this request needs, but another one might. This
 	// says nothing about how the provider is doing.
-	Unsuited Kind = "unsuited"
+	Unsuited Kind = "unsuited" // or it is too long for this model
 
 	// The request itself is at fault, and would fail anywhere.
 	BadRequest Kind = "bad_request"
@@ -34,6 +34,9 @@ const (
 	// The gateway stopped it: the client left, or another provider was faster.
 	Cancelled Kind = "cancelled"
 )
+
+// Kinds are all of them.
+var Kinds = []Kind{Overloaded, RateLimited, ServerError, Unreachable, Slow, Stalled, CutOff, Misconfigured, Unsuited, BadRequest, Cancelled}
 
 type Error struct {
 	Kind       Kind
@@ -71,16 +74,18 @@ func statusError(resp *http.Response) *Error {
 		message = http.StatusText(resp.StatusCode)
 	}
 	return &Error{
-		Kind:       kindOf(resp.StatusCode, code),
+		Kind:       kindOf(resp.StatusCode, code, message),
 		Status:     resp.StatusCode,
 		Message:    message,
 		RetryAfter: retryAfter(resp.Header.Get("Retry-After")),
 	}
 }
 
-func kindOf(status int, code string) Kind {
+func kindOf(status int, code, message string) Kind {
 	switch {
-	case code == "insufficient_quota":
+	case tooLong(code, message) || status == 413:
+		return Unsuited
+	case code == "insufficient_quota" || strings.Contains(message, "credit balance is too low"):
 		return Misconfigured // the account is out of money: waiting won't help
 	case status == 429:
 		return RateLimited
@@ -94,10 +99,28 @@ func kindOf(status int, code string) Kind {
 	return BadRequest
 }
 
+// tooLong tells whether a model had no room for the request. Another one may
+// have a larger window. Only OpenAI has a code of its own for this.
+func tooLong(code, message string) bool {
+	if code == "context_length_exceeded" {
+		return true
+	}
+	message = strings.ToLower(message)
+	for _, words := range []string{"prompt is too long", "context length", "context limit", "context window"} {
+		if strings.Contains(message, words) {
+			return true
+		}
+	}
+	return false
+}
+
 // streamError reads an error that arrives in the middle of a stream.
 func streamError(raw []byte) *Error {
 	code, message := errorText(raw)
 	kind := ServerError
+	if tooLong(code, message) {
+		return &Error{Kind: Unsuited, Message: message}
+	}
 	switch code {
 	case "overloaded_error":
 		kind = Overloaded
@@ -134,10 +157,10 @@ func errorText(body []byte) (code, message string) {
 
 func retryAfter(header string) time.Duration {
 	if seconds, err := strconv.ParseFloat(header, 64); err == nil && seconds > 0 {
-		return time.Duration(seconds * float64(time.Second))
+		return time.Duration(min(seconds, 3600) * float64(time.Second))
 	}
 	if at, err := http.ParseTime(header); err == nil {
-		return max(0, time.Until(at))
+		return min(max(0, time.Until(at)), time.Hour)
 	}
 	return 0
 }

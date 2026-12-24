@@ -9,6 +9,7 @@ import (
 	"log"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -243,6 +244,59 @@ func TestBadRequestIsNotTriedElsewhere(t *testing.T) {
 	}
 	if other.Bill().Requests != 0 {
 		t.Fatal("the other provider was asked too")
+	}
+}
+
+// says answers every request with the same error.
+type says provider.Error
+
+func (s says) Stream(context.Context, provider.Model, *chat.Request) iter.Seq2[chat.Event, error] {
+	return func(yield func(chat.Event, error) bool) {
+		err := provider.Error(s)
+		yield(chat.Event{}, &err)
+	}
+}
+
+func TestOnlyThisModelCannot(t *testing.T) {
+	_, good := target(t, "openai")
+	long := Target{Name: "small", Provider: says{Kind: provider.Unsuited, Message: "prompt is too long"}}
+	if _, o := run(New(quick), t.Context(), ask("x"), long, good); o.Err != nil || len(o.Legs) != 2 {
+		t.Errorf("a larger model wasn't asked: %v", o.Err)
+	}
+	busy := Target{Name: "busy", Provider: says{Kind: provider.Overloaded}}
+	var cause *provider.Error
+	if _, o := run(New(quick), t.Context(), ask("x"), busy, long); !errors.As(o.Err, &cause) || cause.Kind != provider.Overloaded {
+		t.Errorf("the client should hear that it can try again, not %v", o.Err)
+	}
+	// Whoever takes over may be stricter than the one that began.
+	dies := Target{Name: "dies", Provider: cutAfter("The first runner hands over to")}
+	strict := Target{Name: "strict", Provider: says{Kind: provider.BadRequest}}
+	if _, o := run(New(quick), t.Context(), ask("x"), dies, strict, good); o.Err != nil || len(o.Legs) != 3 {
+		t.Errorf("%v after %d legs", o.Err, len(o.Legs))
+	}
+}
+
+// panics says a text and then runs into a mistake in the gateway's own code.
+type panics string
+
+func (p panics) Stream(context.Context, provider.Model, *chat.Request) iter.Seq2[chat.Event, error] {
+	return func(yield func(chat.Event, error) bool) {
+		if p != "" {
+			yield(chat.Event{Text: string(p)}, nil)
+		}
+		panic("a mistake")
+	}
+}
+
+func TestMistakeCostsOneCall(t *testing.T) {
+	log.SetOutput(io.Discard)
+	defer log.SetOutput(os.Stderr)
+	_, good := target(t, "openai")
+	for _, text := range []string{"", "The first runner hands over to"} {
+		c, o := run(New(quick), t.Context(), ask("x"), Target{Name: "panics", Provider: panics(text)}, good)
+		if o.Err != nil || len(o.Legs) != 2 || !strings.HasPrefix(c.text.String(), text) {
+			t.Errorf("%q after %d legs: %v", c.text.String(), len(o.Legs), o.Err)
+		}
 	}
 }
 

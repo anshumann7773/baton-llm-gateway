@@ -163,10 +163,13 @@ func TestErrorKinds(t *testing.T) {
 		{401, `{"error":{"message":"m"}}`, Misconfigured},
 		{404, `{"error":"model not found"}`, Misconfigured},
 		{400, `{"error":{"message":"m"}}`, BadRequest},
-		{413, ``, BadRequest},
+		{400, `{"error":{"type":"invalid_request_error","message":"prompt is too long: 210000 tokens > 200000 maximum"}}`, Unsuited},
+		{400, `{"error":{"code":"context_length_exceeded","message":"m"}}`, Unsuited},
+		{400, `{"error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the API"}}`, Misconfigured},
+		{413, ``, Unsuited},
 	} {
-		code, _ := errorText([]byte(test.body))
-		if got := kindOf(test.status, code); got != test.want {
+		code, message := errorText([]byte(test.body))
+		if got := kindOf(test.status, code, message); got != test.want {
 			t.Errorf("HTTP %d %s: %s, want %s", test.status, test.body, got, test.want)
 		}
 	}

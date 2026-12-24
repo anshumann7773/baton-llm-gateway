@@ -40,7 +40,7 @@ All of this is in [seam.go](../internal/relay/seam.go).
 - **Thinking** isn't passed from one provider to another. Its signature is only valid where it was made.
 - **JSON with a schema** has no room for a seam that is almost right. Only a model that carries on from the exact character may take over. Without one, the client gets an error.
 - **A refusal** by a provider's safety filter is an answer. It is passed on and never tried elsewhere.
-- **A bad request** (HTTP 400) would be bad everywhere, so it isn't sent again.
+- **A bad request** (HTTP 400) would be bad everywhere, so it isn't sent again. The exceptions: it was too long for this model, or another provider had accepted it already.
 
 The length limit counts for the whole answer: the second model gets only the tokens the first one left.
 

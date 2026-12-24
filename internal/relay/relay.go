@@ -190,10 +190,23 @@ func (j *job) answer(ctx context.Context) (chat.Finish, error) {
 			return finish, nil
 		}
 		var cause *provider.Error
-		if !errors.As(err, &cause) || !cause.WorthAnotherTry() {
+		if !errors.As(err, &cause) {
 			return "", err
 		}
-		failure, failed = err, lead.leg.Target
+		if cause.Kind == provider.BadRequest && !j.said.empty() {
+			// Another provider has accepted this request already, so only this
+			// one has a problem with it.
+			cause.Kind = provider.Unsuited
+		}
+		if !cause.WorthAnotherTry() {
+			return "", err
+		}
+		// A client can do more with "all providers are busy" than with why the
+		// last one didn't suit.
+		if failure == nil || cause.Kind != provider.Unsuited {
+			failure = err
+		}
+		failed = lead.leg.Target
 	}
 	if failure == nil {
 		failure = context.Cause(ctx)
@@ -274,7 +287,7 @@ func (j *job) pass(a *attempt) (chat.Finish, error) {
 				return "", err
 			}
 			if a.leg.Continues && j.said.text.Len() == before && j.said.toolCalls == 0 && j.said.unfinished() {
-				return "", &provider.Error{Kind: provider.Unsuited, Message: "repeated the last words but didn't go on"}
+				return "", &provider.Error{Kind: provider.CutOff, Message: "repeated the last words but didn't go on"}
 			}
 			return event.Finish, nil
 		}

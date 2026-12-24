@@ -4,6 +4,9 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"iter"
+	"log/slog"
+	"runtime/debug"
 	"time"
 
 	"github.com/anshumann7773/baton-llm-gateway/internal/chat"
@@ -80,7 +83,7 @@ func (a *attempt) run() {
 	silent := &provider.Error{Kind: provider.Stalled, Message: "silent for " + silence.String()}
 
 	pieces, bytes, counted := 0, 0, false
-	for event, err := range a.target.Provider.Stream(a.ctx, a.target.Model, a.request) {
+	for event, err := range a.stream() {
 		watchdog.Stop()
 		if err != nil {
 			leg.Err = err
@@ -132,6 +135,28 @@ func (a *attempt) run() {
 		close(a.spoke)
 	}
 	a.job.Watch(Moment{LegEnded, leg})
+}
+
+// stream is the provider's answer. A mistake in the code that reads it costs
+// this one call. Without the recover it would end the whole gateway, with
+// everyone's answers.
+func (a *attempt) stream() iter.Seq2[chat.Event, error] {
+	return func(yield func(chat.Event, error) bool) {
+		listening := true
+		defer func() {
+			if trouble := recover(); trouble != nil {
+				slog.Error("a provider's answer made the gateway stumble", "target", a.target.Name, "panic", trouble, "stack", string(debug.Stack()))
+				if listening {
+					yield(chat.Event{}, &provider.Error{Kind: provider.CutOff, Message: "the answer couldn't be read"})
+				}
+			}
+		}()
+		a.target.Provider.Stream(a.ctx, a.target.Model, a.request)(func(event chat.Event, err error) bool {
+			listening = false // also while the event is dealt with
+			listening = yield(event, err)
+			return listening
+		})
+	}
 }
 
 func unbilled(err error) bool {
