@@ -116,3 +116,5 @@ internal/server    HTTP, keys, console
 `make test` runs all tests, with the race detector on. Set `REDIS_URL` to test the limits on a real Redis too.
 
 Ideas that came from elsewhere: [LiteLLM](https://docs.litellm.ai/docs/proxy/budget_reservation) also reserves budget but calls it "not a hard ceiling". [API7's AI gateway](https://docs.api7.ai/ai-gateway/routing/mid-stream-fallback) can also continue an answer, though its documentation warns of repeated words. The request to go on follows [Anthropic's advice](https://platform.claude.com/docs/build-with-claude/streaming) for interrupted streams.
+
+I built this project with the help of an AI coding assistant.
