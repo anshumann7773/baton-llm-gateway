@@ -1,13 +1,15 @@
 # The gateway with everything around it, and fake providers and clients, so that
 # there is something to see: docker compose up
 #
+# The keys in this demo are public, so only this computer can reach it.
+#
 #   http://localhost:8080/console/#admin=demo&key=baton-demo-search   the console
 #   http://localhost:3000                                             Grafana
 #   http://localhost:16686                                            traces in Jaeger
 services:
   baton:
     build: .
-    ports: ["8080:8080"]
+    ports: ["127.0.0.1:8080:8080"]
     volumes: ["./examples/demo.yaml:/etc/baton.yaml:ro"]
     environment:
       REDIS_URL: redis://redis:6379/0
@@ -21,7 +23,7 @@ services:
     build: .
     entrypoint: ["fakellm"]
     command: ["-gateway", "http://baton:8080", "-keys", "baton-demo-search,baton-demo-support", "-length", "120"]
-    ports: ["9000:9000"]
+    ports: ["127.0.0.1:9000:9000"]
 
   redis:
     image: redis:8-alpine
@@ -31,12 +33,12 @@ services:
     healthcheck: {test: ["CMD", "redis-cli", "ping"], interval: 1s, retries: 30}
 
   prometheus:
-    image: prom/prometheus:latest
+    image: prom/prometheus:v3.17.0
     volumes: ["./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
 
   grafana:
-    image: grafana/grafana:latest
-    ports: ["3000:3000"]
+    image: grafana/grafana:13.4.1
+    ports: ["127.0.0.1:3000:3000"]
     environment:
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
@@ -46,8 +48,8 @@ services:
       - ./deploy/grafana/dashboards:/dashboards:ro
 
   jaeger:
-    image: jaegertracing/jaeger:latest
-    ports: ["16686:16686"]
+    image: jaegertracing/jaeger:2.23.0
+    ports: ["127.0.0.1:16686:16686"]
 
 volumes:
   redis:
