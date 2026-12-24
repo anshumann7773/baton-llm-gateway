@@ -12,6 +12,7 @@ import (
 type news struct {
 	mu        sync.Mutex
 	listeners map[chan item]bool
+	closed    bool
 }
 
 // item is one line of news. It never contains what was asked or answered.
@@ -40,6 +41,7 @@ func newNews() *news { return &news{listeners: map[chan item]bool{}} }
 func (n *news) close() {
 	n.mu.Lock()
 	defer n.mu.Unlock()
+	n.closed = true
 	for c := range n.listeners {
 		close(c)
 		delete(n.listeners, c)
@@ -50,6 +52,10 @@ func (n *news) listen() (<-chan item, func()) {
 	c := make(chan item, 256)
 	n.mu.Lock()
 	defer n.mu.Unlock()
+	if n.closed { // the gateway is stopping
+		close(c)
+		return c, func() {}
+	}
 	n.listeners[c] = true
 	return c, func() {
 		n.mu.Lock()

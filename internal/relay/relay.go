@@ -285,7 +285,7 @@ func (j *job) pass(a *attempt) (chat.Finish, error) {
 		}
 		if err := j.say(event); err != nil {
 			j.finish(a, "the client is gone")
-			return "", &provider.Error{Kind: provider.Cancelled, Message: err.Error()}
+			return "", err
 		}
 	}
 	// What the seam still holds back is dropped. The client hasn't seen it, and
@@ -299,7 +299,10 @@ func (j *job) say(event chat.Event) error {
 		return nil
 	}
 	j.said.add(event)
-	return j.Say(event)
+	if err := j.Say(event); err != nil {
+		return &provider.Error{Kind: provider.Cancelled, Message: err.Error()}
+	}
+	return nil
 }
 
 // finish waits for an attempt to end, after stopping it if there is a reason to.

@@ -190,3 +190,24 @@ func TestImpossibleToolCall(t *testing.T) {
 		}
 	}
 }
+
+// Some servers start counting at 1, or leave a number out.
+func TestGapBetweenToolCalls(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `data: {"choices": [{"delta": {"tool_calls": [{"index": 1, "id": "a", "function": {"name": "f", "arguments": "{}"}}]}, "finish_reason": "tool_calls"}]}`+"\n\ndata: [DONE]\n\n")
+	}))
+	defer server.Close()
+	p, _ := New("openai", server.URL, "")
+	var calls []chat.ToolCall
+	for event, err := range p.Stream(t.Context(), Model{}, parsed(t, chat.ParseOpenAI, openAIConversation)) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		if event.ToolCall != nil {
+			calls = append(calls, *event.ToolCall)
+		}
+	}
+	if len(calls) != 1 || calls[0].ID != "a" {
+		t.Fatalf("got %+v", calls)
+	}
+}

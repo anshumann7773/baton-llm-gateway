@@ -103,7 +103,10 @@ func (p openAI) Stream(ctx context.Context, model Model, req *chat.Request) iter
 						return
 					}
 					for len(calls) <= c.Index {
-						calls = append(calls, &chat.ToolCall{})
+						calls = append(calls, nil)
+					}
+					if calls[c.Index] == nil {
+						calls[c.Index] = &chat.ToolCall{}
 					}
 					call := calls[c.Index]
 					if c.ID != "" {
@@ -126,6 +129,9 @@ func (p openAI) Stream(ctx context.Context, model Model, req *chat.Request) iter
 			return
 		}
 		for _, call := range calls {
+			if call == nil {
+				continue // some servers leave numbers out
+			}
 			if !yield(chat.Event{ToolCall: call}, nil) {
 				return
 			}

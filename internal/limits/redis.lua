@@ -65,7 +65,8 @@ if action == 'admit' then
         return {'budget', s.name, whole(s.budget - spent - held)}
       end
     end
-    for kind, need in pairs({requests = 1, tokens = input.tokens}) do
+    for _, kind in ipairs({'requests', 'tokens'}) do -- pairs() would have no fixed order
+      local need = kind == 'requests' and 1 or input.tokens
       local limit = s[kind]
       if limit > 0 then
         local missing = math.min(need, limit) - level(s.name, kind, limit)
