@@ -218,6 +218,9 @@ func space(said, text string) string {
 		strings.ContainsRune(".,;:!?", before) && !unicode.IsSpace(first) {
 		return " " + text
 	}
+	if unicode.IsDigit(before) && unicode.IsUpper(first) {
+		return " " + text
+	}
 	if unicode.IsSymbol(before) && before == first { // "$" and "$100"
 		return text[utf8.RuneLen(first):]
 	}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"iter"
 	"log"
 	"net/http"
 	"net/http/httptest"
@@ -147,6 +148,44 @@ func TestModelThatDoesNotRepeatTheLastWords(t *testing.T) {
 		question := fmt.Sprint(i)
 		c, o := run(New(quick), t.Context(), ask(question), a, b)
 		whole(t, question, c, o)
+	}
+}
+
+// parrot repeats the last words and stops.
+type parrot struct{}
+
+func (parrot) Stream(_ context.Context, _ provider.Model, req *chat.Request) iter.Seq2[chat.Event, error] {
+	return func(yield func(chat.Event, error) bool) {
+		asked := req.Messages[len(req.Messages)-1].Text()
+		words, _, _ := strings.Cut(strings.TrimPrefix(asked, "The last words of your answer were:\n\n"), "\n\nThen it was")
+		_ = yield(chat.Event{Text: words}, nil) && yield(chat.Event{Finish: chat.Stop}, nil)
+	}
+}
+
+func TestSecondModelOnlyRepeats(t *testing.T) {
+	_, good := target(t, "openai")
+	for text, enough := range map[string]bool{
+		"The first runner of the relay hands the baton over to the second runner, who": false,
+		"The first runner of the relay hands the baton over to the second runner.":     true,
+		"Paris": true,
+	} {
+		dies := Target{Name: "dies", Provider: cutAfter(text)}
+		c, o := run(New(quick), t.Context(), ask("x"), dies, Target{Name: "parrot", Provider: parrot{}}, good)
+		if o.Err != nil || (len(o.Legs) == 2) != enough || (c.text.String() == text) != enough {
+			t.Errorf("%q became %q after %d legs (%v)", text, c.text.String(), len(o.Legs), o.Err)
+		}
+		if _, o := run(New(quick), t.Context(), ask("x"), dies, Target{Name: "parrot", Provider: parrot{}}); (o.Err == nil) != enough {
+			t.Errorf("%q: %v", text, o.Err)
+		}
+	}
+}
+
+// cutAfter says a text and dies.
+type cutAfter string
+
+func (c cutAfter) Stream(context.Context, provider.Model, *chat.Request) iter.Seq2[chat.Event, error] {
+	return func(yield func(chat.Event, error) bool) {
+		_ = yield(chat.Event{Text: string(c)}, nil) && yield(chat.Event{}, &provider.Error{Kind: provider.CutOff})
 	}
 }
 
@@ -384,6 +423,7 @@ func TestSpacesAtTheSeam(t *testing.T) {
 		{"First, we add the two numbers together", "we add the two numbers together", ""},
 		{"It costs $", "$100.", "100."},
 		{"接力赛是一项团队", "运动。", "运动。"},
+		{"It costs 5", "The price is fair.", " The price is fair."},
 	} {
 		var talk transcript
 		talk.add(chat.Event{Text: test.said})

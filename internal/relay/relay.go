@@ -259,6 +259,7 @@ func (j *job) race(ctx context.Context, lead *attempt, waiting []Target) (*attem
 // pass hands an attempt's answer on to the client until it ends.
 func (j *job) pass(a *attempt) (chat.Finish, error) {
 	seam := j.said.seam(a.leg.Continues, a.target)
+	before := j.said.text.Len()
 	for event := range a.events {
 		if !a.leg.Answers {
 			a.leg.Answers = true
@@ -271,6 +272,9 @@ func (j *job) pass(a *attempt) (chat.Finish, error) {
 			j.finish(a, "")
 			if err := j.say(chat.Event{Text: seam.flush()}); err != nil {
 				return "", err
+			}
+			if a.leg.Continues && j.said.text.Len() == before && j.said.toolCalls == 0 && j.said.unfinished() {
+				return "", &provider.Error{Kind: provider.Unsuited, Message: "repeated the last words but didn't go on"}
 			}
 			return event.Finish, nil
 		}

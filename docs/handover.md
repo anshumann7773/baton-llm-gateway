@@ -28,6 +28,7 @@ Large models follow this request well, small ones often don't. Trying it with re
 | repeats fewer words, or a whole sentence more | looks for the longest end that both texts share |
 | leaves something out while repeating | cuts off as far as it followed, and finds where it took up the end again |
 | doesn't repeat anything and just goes on | adds a space if one is missing |
+| repeats the words and stops there | asks the next model, if the text clearly ends in the middle of a sentence |
 
 A few letters can match by accident. So short matches count only at the very start, and only if they are whole words.
 

@@ -28,6 +28,14 @@ func (t *transcript) add(event chat.Event) {
 
 func (t *transcript) empty() bool { return t.text.Len() == 0 }
 
+// unfinished tells whether the text clearly stops in the middle. Short answers
+// are never counted as such: they may well be a single word.
+func (t *transcript) unfinished() bool {
+	text := strings.TrimSpace(t.text.String())
+	last, _ := utf8.DecodeLastRuneInString(text)
+	return len(text) > anchorLength && (unicode.IsLetter(last) || unicode.IsMark(last) || strings.ContainsRune(`,:;-+=([{\`, last))
+}
+
 // room is how many tokens the answer may still have.
 func (t *transcript) room(req *chat.Request) int {
 	if t.empty() {
