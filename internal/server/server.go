@@ -162,7 +162,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request,
 	}
 	s.news.began(id, who, req.Route)
 
-	out := newAnswer(w, newFormat(wish), id, wish.Stream, r.Header.Get("X-Baton-Trace") != "")
+	out := newAnswer(w, newFormat(wish), id, req.Route, wish.Stream, r.Header.Get("X-Baton-Trace") != "")
 	outcome := s.relay.Run(r.Context(), relay.Job{
 		Request: req,
 		Targets: targets,

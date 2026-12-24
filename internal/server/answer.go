@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"encoding/json"
 	"net/http"
 	"sync"
@@ -32,6 +33,7 @@ type answer struct {
 	w      http.ResponseWriter
 	format format
 	id     string
+	route  string
 	stream bool
 	trace  bool // tell in comments which provider is speaking
 
@@ -45,8 +47,8 @@ type answer struct {
 // Clients and proxies in between give up on connections that stay silent.
 const pingAfter = 10 * time.Second
 
-func newAnswer(w http.ResponseWriter, f format, id string, stream, trace bool) *answer {
-	a := &answer{w: w, format: f, id: id, stream: stream, trace: trace, stop: make(chan struct{})}
+func newAnswer(w http.ResponseWriter, f format, id, route string, stream, trace bool) *answer {
+	a := &answer{w: w, format: f, id: id, route: route, stream: stream, trace: trace, stop: make(chan struct{})}
 	if stream {
 		go a.keepAlive()
 	}
@@ -106,7 +108,8 @@ func (a *answer) write(make func() string) error {
 		header.Set("Content-Type", "text/event-stream")
 		header.Set("Cache-Control", "no-cache")
 		header.Set("X-Accel-Buffering", "no")
-		lines = a.format.begin(a.id, a.model)
+		// After a ping the stream has begun without a provider.
+		lines = a.format.begin(a.id, cmp.Or(a.model, a.route))
 	}
 	if lines += make(); lines == "" {
 		return nil
