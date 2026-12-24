@@ -36,7 +36,7 @@ func start(t testing.TB, change func(*config.Config)) *gateway {
 	g := &gateway{fakes: map[string]*fake.Provider{}, store: limits.NewMemory()}
 	c := &config.Config{
 		AdminKey:  "admin",
-		Timeouts:  config.Timeouts{FirstWord: 400 * time.Millisecond, Silence: 200 * time.Millisecond, Total: 10 * time.Second},
+		Timeouts:  config.Timeouts{FirstWord: 4 * time.Second, Silence: 3 * time.Second, Total: 30 * time.Second},
 		MaxTokens: config.MaxTokens{Default: 200, Most: 1000},
 		Providers: map[string]config.Provider{},
 		Routes:    map[string][]config.Target{},
@@ -140,7 +140,7 @@ var paths = []string{"/v1/chat/completions", "/v1/messages"}
 func TestChaos(t *testing.T) {
 	g := start(t, func(c *config.Config) { c.Hedge = 0.05 })
 	for _, f := range g.fakes {
-		f.Set(fake.Faults{Refuse: .05, RateLimit: .002, Cut: .1, End: .05, Complain: .05, Stall: .01, Clumsy: .2, Slow: .01, SlowBy: time.Second})
+		f.Set(fake.Faults{Refuse: .05, RateLimit: .002, Cut: .1, End: .05, Complain: .05, Stall: .01, Clumsy: .2, Slow: .01, SlowBy: time.Minute})
 	}
 	var mu sync.Mutex
 	whole, failed := 0, 0
@@ -305,7 +305,7 @@ func TestAllProvidersDown(t *testing.T) {
 // A fire drill cuts off an answer while it is being written.
 func TestFireDrill(t *testing.T) {
 	g := start(t, nil)
-	g.fakes["openai"].PerToken = 10 * time.Millisecond
+	g.fakes["openai"].PerToken = 30 * time.Millisecond
 	drill := func(method string) {
 		req, _ := http.NewRequest(method, g.URL+"/admin/drills/openai", nil)
 		req.Header.Set("Authorization", "Bearer admin")

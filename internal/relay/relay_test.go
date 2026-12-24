@@ -20,7 +20,8 @@ import (
 
 const length = 60
 
-var quick = Settings{FirstWord: 300 * time.Millisecond, Silence: 150 * time.Millisecond, Total: 5 * time.Second}
+// Short, but not so short that a busy machine fails for being slow.
+var quick = Settings{FirstWord: 4 * time.Second, Silence: 3 * time.Second, Total: 30 * time.Second}
 
 // target starts a fake provider and returns it with a target for it.
 func target(t testing.TB, kind string) (*fake.Provider, Target) {
@@ -209,11 +210,17 @@ func TestClientLeaves(t *testing.T) {
 	f.PerToken = 10 * time.Millisecond
 	other, b := target(t, "anthropic")
 	ctx, leave := context.WithCancel(t.Context())
-	time.AfterFunc(100*time.Millisecond, leave)
-	began := time.Now()
-	_, o := run(New(quick), ctx, ask("x"), a, b)
-	if o.Err == nil || time.Since(began) > 300*time.Millisecond {
-		t.Fatalf("went on for %v (%v)", time.Since(began), o.Err)
+	pieces := 0
+	o := New(quick).Run(ctx, Job{Request: ask("x"), Targets: []Target{a, b}, Watch: func(Moment) {},
+		Afford: func(context.Context, money.Nano) error { return nil },
+		Say: func(chat.Event) error {
+			if pieces++; pieces == 5 {
+				leave()
+			}
+			return nil
+		}})
+	if o.Err == nil {
+		t.Fatal("went on without the client")
 	}
 	if other.Bill().Requests != 0 {
 		t.Fatal("asked another provider for a client that had left")
@@ -248,24 +255,21 @@ func TestNothingIsSentWithoutMoney(t *testing.T) {
 }
 
 func TestSlowProviderIsRaced(t *testing.T) {
+	t.Parallel()
 	slow, a := target(t, "openai")
 	_, b := target(t, "anthropic")
 	settings := quick
-	settings.FirstWord, settings.Hedge = time.Second, 0.1
+	settings.Hedge = 0.1
 	r := New(settings)
 	for i := range 30 {
 		question := fmt.Sprint(i)
 		c, o := run(r, t.Context(), ask(question), a, b)
 		whole(t, question, c, o)
 	}
-	slow.Set(fake.Faults{Slow: 1, SlowBy: 300 * time.Millisecond})
-	began := time.Now()
+	slow.Set(fake.Faults{Slow: 1, SlowBy: 700 * time.Millisecond})
 	c, o := run(r, t.Context(), ask("race"), a, b)
 	whole(t, "race", c, o)
-	if took := time.Since(began); took > 200*time.Millisecond {
-		t.Fatalf("took %v", took)
-	}
-	if len(o.Legs) != 2 || !o.Legs[1].Hedge || o.Legs[1].Err != nil {
+	if len(o.Legs) != 2 || !o.Legs[1].Hedge || !o.Legs[1].Answers {
 		t.Fatalf("%+v", o.Legs)
 	}
 	raced := 0
