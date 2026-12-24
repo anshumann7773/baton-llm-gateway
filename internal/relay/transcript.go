@@ -80,91 +80,10 @@ func (t *transcript) rest(req *chat.Request, target Target) *chat.Request {
 	if !target.Model.Prefill {
 		rest.MaxTokens += anchorLength
 		rest.Messages = append(rest.Messages, chat.Message{Role: chat.User, Parts: []chat.Part{{Text: "" +
-			"Your answer was cut off by a technical fault. Continue it from the exact place where it stops. " +
-			"Start by repeating its last words, which are given below, character for character, and go straight on from there. " +
-			"Don't mention the interruption, don't apologise and don't start over.\n\n" +
-			"<last_words>" + t.anchor() + "</last_words>"}}})
+			"The last words of your answer were:\n\n" + t.anchor() + "\n\n" +
+			"Then it was cut off by a technical fault. Write these last words again, exactly as they are above, " +
+			"and go straight on with the rest of your answer. " +
+			"Write nothing else: no comment, no apology, and nothing from before these words."}}})
 	}
 	return &rest
-}
-
-// seam joins the second part of an answer to the first. A model that was asked
-// to repeat the last words shows with them exactly where it carries on, down to
-// the space between two words. The seam holds the text back until it has found
-// them, and cuts them off.
-type seam struct {
-	said   string
-	anchor string
-	held   string
-	open   bool
-}
-
-func (t *transcript) seam(continues bool, target Target) *seam {
-	if !continues || target.Model.Prefill {
-		return &seam{}
-	}
-	return &seam{said: t.text.String(), anchor: t.anchor(), open: true}
-}
-
-func (s *seam) join(text string) string {
-	if !s.open {
-		return text
-	}
-	s.held += text
-	i, wait := strings.Index(s.held, s.anchor), 3*anchorLength
-	if len(s.anchor) < sure {
-		// So few letters turn up anywhere. They count only at the start.
-		wait = len(s.anchor)
-	}
-	if i == 0 || i > 0 && len(s.anchor) >= sure {
-		s.open = false
-		return s.held[i+len(s.anchor):]
-	}
-	if len(s.held) < wait {
-		return ""
-	}
-	return s.flush()
-}
-
-// flush gives out what was held back when the last words didn't turn up as they
-// should have.
-func (s *seam) flush() string {
-	if !s.open {
-		return ""
-	}
-	s.open = false
-	text := strings.TrimPrefix(s.held, "<last_words>")
-	if strings.HasPrefix(s.anchor, text) {
-		return ""
-	}
-	if n := repeated(s.said, text); n > 0 {
-		return text[n:]
-	}
-	before, _ := utf8.DecodeLastRuneInString(s.said)
-	after, _ := utf8.DecodeRuneInString(text)
-	if unicode.IsSpace(before) {
-		return strings.TrimLeft(text, " ")
-	}
-	if unicode.IsLetter(before) && unicode.IsLetter(after) || strings.ContainsRune(".,;:!?", before) && !unicode.IsSpace(after) {
-		return " " + text
-	}
-	return text
-}
-
-// sure is the length from which on a match is no accident.
-const sure = 20
-
-// repeated is the length of the part of text to cut off, because it ends with
-// words that said ends with too. Short matches can be chance, so they count
-// only at the start of the text, and not if the text begins with a space: then
-// the model has just gone on.
-func repeated(said, text string) int {
-	const least = 8
-	for n := min(len(said), len(text)); n >= least; n-- {
-		i := strings.Index(text, said[len(said)-n:])
-		if n >= sure && i >= 0 || i == 0 && text[0] != ' ' {
-			return i + n
-		}
-	}
-	return 0
 }

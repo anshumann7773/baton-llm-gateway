@@ -344,8 +344,12 @@ func TestSeam(t *testing.T) {
 		"adds a remark":           {"Sure! jumps over the lazy dog and runs far away into the woods.", "ods."},
 		"repeats less":            {"far away into the woods.", "ods."},
 		"repeats the sentence":    {said + "ods.", "ods."},
+		"changes the spaces":      {"over the lazy dog\nand runs **far away into the wo**ods.", "**ods."},
 		"just goes on, new word":  {"later, it sleeps.", " later, it sleeps."},
 		"just goes on, no letter": {", then stops.", ", then stops."},
+		"leaves something out":    {"fox jumps over the lazy dog and runs into the woods.", "ods."},
+		"changes the end":         {"fox jumps over the lazy dog and runs far away, fast.", ", fast."},
+		"begins the word again":   {"woods, and rests.", "ods, and rests."},
 		"says nothing":            {"", ""},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -360,5 +364,29 @@ func TestSeam(t *testing.T) {
 				t.Fatalf("got %q, want %q", got, test.want)
 			}
 		})
+	}
+}
+
+// A line or a paragraph may end just where the answer was cut.
+func TestSpacesAtTheSeam(t *testing.T) {
+	for _, test := range []struct{ said, second, want string }{
+		{"First, we add the two numbers together.\n\n", "we add the two numbers together.\n\nThen", "Then"},
+		{"First, we add the two numbers together.\n", "we add the two numbers together.\n\nThen", "\nThen"},
+		{"First, we add the two numbers together.\n\n", "we add the two numbers together. Then", "Then"},
+		{"First, we add the two numbers together ", "we add the two numbers together and", "and"},
+		{"First, we add the two numbers together", "we add the two numbers together and", " and"},
+		{"First, we add the two numbers together", "we add the two numbers together", ""},
+		{"It costs $", "$100.", "100."},
+	} {
+		var talk transcript
+		talk.add(chat.Event{Text: test.said})
+		s := talk.seam(true, Target{})
+		got := ""
+		for i := range len(test.second) {
+			got += s.join(test.second[i : i+1])
+		}
+		if got += s.flush(); got != test.want {
+			t.Errorf("%q and %q: got %q, want %q", test.said, test.second, got, test.want)
+		}
 	}
 }

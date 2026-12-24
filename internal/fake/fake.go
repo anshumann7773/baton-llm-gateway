@@ -223,8 +223,8 @@ func (p *Provider) answer(req request, clumsy bool) ([]string, string) {
 		}
 		return tokens("[this is not how my answer began]"), ""
 	}
-	if _, words, ok := strings.Cut(content, "<last_words>"); ok {
-		words, _, _ = strings.Cut(words, "</last_words>")
+	if words, ok := strings.CutPrefix(content, "The last words of your answer were:\n\n"); ok {
+		words, _, _ = strings.Cut(words, "\n\nThen it was cut off")
 		begun := text(req.Messages[len(req.Messages)-2].Content)
 		if !strings.HasPrefix(full, begun) || !strings.HasSuffix(begun, words) {
 			return tokens("[these are not my words]"), ""
