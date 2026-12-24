@@ -13,6 +13,9 @@ import (
 // servers offer too.
 type openAI struct{ api }
 
+// mostCalls is far more tools than a model calls at once.
+const mostCalls = 1000
+
 type openAIChunk struct {
 	Choices []struct {
 		Delta struct {
@@ -82,6 +85,9 @@ func (p openAI) Stream(ctx context.Context, model Model, req *chat.Request) iter
 					CacheWrite: written,
 					Output:     u.CompletionTokens,
 				}
+				if req.LongCache() {
+					usage.CacheWrite, usage.CacheWriteLong = 0, written
+				}
 				if !yield(chat.Event{Usage: &usage}, nil) {
 					return
 				}
@@ -92,6 +98,10 @@ func (p openAI) Stream(ctx context.Context, model Model, req *chat.Request) iter
 					return
 				}
 				for _, c := range delta.ToolCalls {
+					if c.Index < 0 || c.Index > mostCalls {
+						yield(chat.Event{}, &Error{Kind: CutOff, Message: "a tool call with an impossible number"})
+						return
+					}
 					for len(calls) <= c.Index {
 						calls = append(calls, &chat.ToolCall{})
 					}
@@ -221,5 +231,9 @@ func openAIImage(image chat.Image) map[string]any {
 	if image.Data != "" {
 		url = "data:" + image.MediaType + ";base64," + image.Data
 	}
-	return map[string]any{"type": "image_url", "image_url": map[string]any{"url": url}}
+	inner := map[string]any{"url": url}
+	if image.Detail != "" {
+		inner["detail"] = image.Detail
+	}
+	return map[string]any{"type": "image_url", "image_url": inner}
 }

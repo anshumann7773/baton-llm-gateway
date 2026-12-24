@@ -3,6 +3,8 @@ package chat
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
+	"slices"
 )
 
 func (r *Request) check() error {
@@ -14,7 +16,21 @@ func (r *Request) check() error {
 	case r.MaxTokens < 0:
 		return errors.New("max_tokens must be positive")
 	}
+	for name, usual := range usualPrice {
+		var value string
+		if json.Unmarshal(r.Extra[name], &value) == nil && value != "" && !slices.Contains(usual, value) {
+			return fmt.Errorf("%s can't be %q: it has a price of its own, which the gateway doesn't know", name, value)
+		}
+	}
 	return nil
+}
+
+// usualPrice lists options that can change the price of a request, with the
+// values that don't raise it. Anything else would get around the budgets.
+var usualPrice = map[string][]string{
+	"service_tier":  {"auto", "default", "flex", "standard_only"},
+	"speed":         {"standard"},
+	"inference_geo": {"global"},
 }
 
 // appendMessage joins results of several tools into one message. OpenAI sends

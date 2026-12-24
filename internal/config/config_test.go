@@ -67,6 +67,8 @@ func TestMistakes(t *testing.T) {
 		"misspelt limit":      {"budget:", "bugdet:", "bugdet"},
 		"no period":           {"per: month", "", "per: day, month or forever"},
 		"no price":            {", price: {input: 0, output: 0}", "", "has no price"},
+		"long is cheaper":     {"output: 0}", "output: 0, long: {above: 5, input: -1}}", "prices for long requests"},
+		"long from nowhere":   {"output: 0}", "output: 0, long: {input: 1, output: 1}}", "prices for long requests"},
 		"unknown provider":    {"local/library", "cloud/library", "not provider/model"},
 		"key in the clear":    {hash, "my-secret-key", "64 hex digits"},
 		"variable not set":    {"HOST_FOR_TEST", "NOT_SET_ANYWHERE", "NOT_SET_ANYWHERE is not set"},

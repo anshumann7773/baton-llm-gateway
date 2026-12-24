@@ -64,6 +64,7 @@ type Image struct {
 	URL       string // a link, or empty when Data is set
 	MediaType string
 	Data      string // base64
+	Detail    string // OpenAI's wish for more or fewer pixels
 }
 
 type ToolCall struct {

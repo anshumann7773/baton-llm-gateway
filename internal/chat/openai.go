@@ -157,7 +157,8 @@ func openAIContent(raw json.RawMessage) ([]Part, error) {
 		Text     string `json:"text"`
 		Refusal  string `json:"refusal"`
 		ImageURL struct {
-			URL string `json:"url"`
+			URL    string `json:"url"`
+			Detail string `json:"detail"`
 		} `json:"image_url"`
 	}
 	if err := json.Unmarshal(raw, &pieces); err != nil {
@@ -171,7 +172,9 @@ func openAIContent(raw json.RawMessage) ([]Part, error) {
 		case "refusal":
 			parts = append(parts, Part{Text: p.Refusal})
 		case "image_url":
-			parts = append(parts, Part{Image: parseImageURL(p.ImageURL.URL)})
+			image := parseImageURL(p.ImageURL.URL)
+			image.Detail = p.ImageURL.Detail
+			parts = append(parts, Part{Image: image})
 		default:
 			return nil, fmt.Errorf("content of type %q is not supported", p.Type)
 		}

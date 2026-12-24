@@ -2,6 +2,8 @@ package provider
 
 import (
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -166,6 +168,25 @@ func TestErrorKinds(t *testing.T) {
 		code, _ := errorText([]byte(test.body))
 		if got := kindOf(test.status, code); got != test.want {
 			t.Errorf("HTTP %d %s: %s, want %s", test.status, test.body, got, test.want)
+		}
+	}
+}
+
+// A broken provider must not bring the gateway down.
+func TestImpossibleToolCall(t *testing.T) {
+	for _, index := range []string{"-1", "2000000000"} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			io.WriteString(w, `data: {"choices": [{"delta": {"tool_calls": [{"index": `+index+`, "id": "a"}]}}]}`+"\n\n")
+		}))
+		defer server.Close()
+		p, _ := New("openai", server.URL, "")
+		var last error
+		for _, err := range p.Stream(t.Context(), Model{}, parsed(t, chat.ParseOpenAI, openAIConversation)) {
+			last = err
+		}
+		var cause *Error
+		if !errors.As(last, &cause) || cause.Kind != CutOff {
+			t.Errorf("%s: %v", index, last)
 		}
 	}
 }

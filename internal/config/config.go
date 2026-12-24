@@ -49,12 +49,13 @@ type Provider struct {
 }
 
 type Target struct {
-	Model     string        `yaml:"model"` // provider/model
-	Price     *money.Prices `yaml:"price"`
-	Prefill   *bool         `yaml:"prefill"` // by default true for Ollama only
-	Drop      []string      `yaml:"drop"`
-	FirstWord time.Duration `yaml:"first_word"`
-	Silence   time.Duration `yaml:"silence"`
+	Model       string        `yaml:"model"` // provider/model
+	Price       *money.Prices `yaml:"price"`
+	Prefill     *bool         `yaml:"prefill"` // by default true for Ollama only
+	Drop        []string      `yaml:"drop"`
+	ImageTokens int           `yaml:"image_tokens"` // the most an image can cost, if the usual limit is wrong
+	FirstWord   time.Duration `yaml:"first_word"`
+	Silence     time.Duration `yaml:"silence"`
 }
 
 // Split takes "provider/model" apart. The model's name may contain slashes too.
@@ -163,6 +164,9 @@ func (c *Config) check() error {
 			provider, model := t.Split()
 			if _, ok := c.Providers[provider]; !ok || model == "" {
 				problem("route %s: %q is not provider/model with a provider from the list", name, t.Model)
+			}
+			if t.Price != nil && t.Price.Long != nil && (t.Price.Long.Above <= 0 || t.Price.Long.Input < t.Price.Input || t.Price.Long.Output < t.Price.Output) {
+				problem("route %s: %s has prices for long requests, which need above, input and output, and can't be lower than the others", name, t.Model)
 			}
 			if t.Price == nil {
 				problem("route %s: %s has no price. For a model that costs nothing write: price: {input: 0, output: 0}", name, t.Model)

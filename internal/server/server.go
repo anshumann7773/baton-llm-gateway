@@ -2,6 +2,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -74,6 +75,7 @@ func New(c *config.Config, store limits.Store) (*Server, error) {
 				Provider:  s.drills[providerName],
 				Model:     provider.Model{Name: model, Prefill: prefill, Drop: t.Drop},
 				Prices:    t.Price.Fill(),
+				PerImage:  cmp.Or(t.ImageTokens, mostPerImage[c.Providers[providerName].Kind]),
 				FirstWord: t.FirstWord,
 				Silence:   t.Silence,
 			})
@@ -91,6 +93,10 @@ func New(c *config.Config, store limits.Store) (*Server, error) {
 	}
 	return s, nil
 }
+
+// mostPerImage is how many tokens an image can cost at most, by the kind of
+// provider: at OpenAI 30,000 patches of 1.2 tokens, at Anthropic 4,784 tokens.
+var mostPerImage = map[string]int{"openai": 36_000, "anthropic": 5_000, "ollama": 5_000}
 
 // Handler returns all pages and endpoints.
 func (s *Server) Handler() http.Handler {
@@ -233,9 +239,8 @@ const guessedAnswer = 500
 
 func (s *Server) admit(ctx context.Context, id string, who member, req *chat.Request, targets []relay.Target) (*ledger, error) {
 	l := &ledger{store: s.store, id: id}
-	input, caches := req.MaxInput(), req.Caches()
 	for _, t := range targets {
-		l.held = max(l.held, t.Prices.Most(input, req.MaxTokens, caches))
+		l.held = max(l.held, t.Prices.Most(req.MaxInput(t.PerImage), req.MaxTokens, req.LongCache()))
 	}
 	err := s.store.Admit(ctx, limits.Ticket{
 		ID:       id,

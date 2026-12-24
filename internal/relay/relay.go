@@ -21,6 +21,7 @@ type Target struct {
 	Provider provider.Provider
 	Model    provider.Model
 	Prices   money.Prices
+	PerImage int // the most tokens an image can cost
 
 	FirstWord time.Duration // instead of the one in Settings, if not zero
 	Silence   time.Duration
@@ -203,7 +204,7 @@ func (j *job) answer(ctx context.Context) (chat.Finish, error) {
 // start sends the request, or what is left of it, to a target.
 func (j *job) start(ctx context.Context, t Target, hedge bool) (*attempt, error) {
 	request := j.said.rest(j.Request, t)
-	most := t.Prices.Most(request.MaxInput(), request.MaxTokens, request.Caches())
+	most := t.Prices.Most(request.MaxInput(t.PerImage), request.MaxTokens, request.LongCache())
 	total := j.ended + most
 	for _, a := range j.running {
 		total += a.most
