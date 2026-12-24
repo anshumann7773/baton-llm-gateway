@@ -26,15 +26,19 @@ import (
 
 const usage = `Usage:
   baton [-config baton.yaml]        run the gateway
-  baton [-config baton.yaml] check  check the configuration
+  baton check [-config baton.yaml]  check the configuration
   baton key                         make a new key`
 
 func main() {
 	path := flag.String("config", "baton.yaml", "the configuration file")
 	flag.Usage = func() { fmt.Fprintln(os.Stderr, usage) }
 	flag.Parse()
+	command := flag.Arg(0)
+	if command != "" { // options may come after it too
+		flag.CommandLine.Parse(flag.Args()[1:])
+	}
 	var err error
-	switch flag.Arg(0) {
+	switch command {
 	case "":
 		err = serve(*path)
 	case "check":
