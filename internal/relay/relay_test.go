@@ -300,6 +300,29 @@ func TestMistakeCostsOneCall(t *testing.T) {
 	}
 }
 
+// tooLate says a text and ends its answer just when the time is up.
+type tooLate struct{}
+
+func (tooLate) Stream(ctx context.Context, _ provider.Model, _ *chat.Request) iter.Seq2[chat.Event, error] {
+	return func(yield func(chat.Event, error) bool) {
+		if yield(chat.Event{Text: "Hello"}, nil) {
+			<-ctx.Done()
+			yield(chat.Event{Finish: chat.Stop}, nil)
+		}
+	}
+}
+
+// The client may get the end of the answer or an error, but never neither.
+func TestEndAtTheLastMoment(t *testing.T) {
+	settings := quick
+	settings.Total = 5 * time.Millisecond
+	for range 100 { // which of the two comes first is a matter of chance
+		if _, o := run(New(settings), t.Context(), ask("x"), Target{Name: "late", Provider: tooLate{}}); (o.Err == nil) != (o.Finish != "") {
+			t.Fatalf("finished with %q and the error %v", o.Finish, o.Err)
+		}
+	}
+}
+
 func TestClientLeaves(t *testing.T) {
 	f, a := target(t, "openai")
 	f.PerToken = 10 * time.Millisecond

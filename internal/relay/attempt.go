@@ -111,7 +111,6 @@ func (a *attempt) run() {
 		}
 		if event.Finish != "" {
 			counted = leg.Usage.Total() > 0
-			leg.Err = nil
 			break
 		}
 		if leg.Err != nil {
