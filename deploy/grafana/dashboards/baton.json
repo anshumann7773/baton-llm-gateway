@@ -337,7 +337,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "sum by (result) (rate(baton_requests_total[$__rate_interval]))",
+     "expr": "sum by (result) (rate(baton_requests_total[$__rate_interval])) and sum by (result) (increase(baton_requests_total[$__range])) > 0",
      "legendFormat": "{{result}}",
      "datasource": {
       "type": "prometheus",
@@ -389,7 +389,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "sum by (target, result) (rate(baton_legs_total{result!~\"ok|cancelled|bad_request\"}[$__rate_interval]))",
+     "expr": "sum by (target, result) (rate(baton_legs_total{result!~\"ok|cancelled|bad_request\"}[$__rate_interval])) and sum by (target, result) (increase(baton_legs_total{result!~\"ok|cancelled|bad_request\"}[$__range])) > 0",
      "legendFormat": "{{target}}: {{result}}",
      "datasource": {
       "type": "prometheus",
@@ -609,7 +609,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "sum by (target) (rate(baton_tokens_total{kind=\"output\"}[$__rate_interval]))",
+     "expr": "sum by (target) (rate(baton_tokens_total{kind=\"output\"}[$__rate_interval])) and sum by (target) (increase(baton_tokens_total{kind=\"output\"}[$__range])) > 0",
      "legendFormat": "{{target}}",
      "datasource": {
       "type": "prometheus",

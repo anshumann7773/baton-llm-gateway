@@ -23,6 +23,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace"
 	api "go.opentelemetry.io/otel/trace"
 
+	"github.com/anshumann7773/baton-llm-gateway/internal/chat"
 	"github.com/anshumann7773/baton-llm-gateway/internal/limits"
 	"github.com/anshumann7773/baton-llm-gateway/internal/provider"
 	"github.com/anshumann7773/baton-llm-gateway/internal/relay"
@@ -32,7 +33,7 @@ var (
 	seconds = []float64{.01, .025, .05, .1, .25, .5, 1, 2.5, 5, 10, 30, 60, 120, 300}
 
 	requests = promauto.NewCounterVec(prometheus.CounterOpts{
-		Name: "baton_requests_total", Help: "Requests by how they ended: answered, refused_budget, refused_requests, refused_tokens, cancelled or failed.",
+		Name: "baton_requests_total", Help: "Requests by how they ended: answered, refused_budget, refused_requests, refused_tokens, cancelled, bad_request or failed.",
 	}, []string{"team", "route", "result"})
 	legs = promauto.NewCounterVec(prometheus.CounterOpts{
 		Name: "baton_legs_total", Help: "Calls to providers by how they ended: ok, or the kind of error.",
@@ -62,6 +63,41 @@ var (
 		Name: "baton_overruns_total", Help: "Requests that cost more than was set aside for them. Should stay at zero.",
 	})
 )
+
+// results are the ways a request can end.
+var results = []string{"answered", "refused_" + string(limits.OverBudget), "refused_" + string(limits.OverRequests),
+	"refused_" + string(limits.OverTokens), "cancelled", "bad_request", "failed"}
+
+// Prepare begins all counters at zero. Prometheus sees only how a counter
+// grows, so one that appears with the first failure would hide that failure.
+func Prepare(teams, routes, targets []string) {
+	for _, team := range teams {
+		for _, route := range routes {
+			for _, result := range results {
+				requests.WithLabelValues(team, route, result)
+			}
+		}
+		for _, target := range targets {
+			dollars.WithLabelValues(team, target)
+			for name := range tokenKinds(chat.Usage{}) {
+				tokens.WithLabelValues(team, target, name)
+			}
+		}
+	}
+	for _, target := range targets {
+		legs.WithLabelValues(target, "ok")
+		for _, kind := range provider.Kinds {
+			legs.WithLabelValues(target, string(kind))
+		}
+		handovers.WithLabelValues(target)
+		races.WithLabelValues(target, "yes")
+		races.WithLabelValues(target, "no")
+	}
+}
+
+func tokenKinds(u chat.Usage) map[string]int {
+	return map[string]int{"input": u.Input, "cache_read": u.CacheRead, "cache_write": u.CacheWrite + u.CacheWriteLong, "output": u.Output}
+}
 
 func Metrics() http.Handler { return promhttp.Handler() }
 
@@ -140,8 +176,7 @@ func (r *Record) Moment(m relay.Moment) {
 		result := kind(leg.Err)
 		legs.WithLabelValues(leg.Target, result).Inc()
 		dollars.WithLabelValues(r.team, leg.Target).Add(leg.Cost.Dollars())
-		for name, n := range map[string]int{"input": leg.Usage.Input, "cache_read": leg.Usage.CacheRead,
-			"cache_write": leg.Usage.CacheWrite + leg.Usage.CacheWriteLong, "output": leg.Usage.Output} {
+		for name, n := range tokenKinds(leg.Usage) {
 			tokens.WithLabelValues(r.team, leg.Target, name).Add(float64(n))
 		}
 		r.legSpan(leg, result)
@@ -190,6 +225,8 @@ func (r *Record) End(o relay.Outcome) {
 		duration.WithLabelValues(r.route).Observe(time.Since(r.began).Seconds())
 	case string(provider.Cancelled):
 		result = "cancelled"
+	case string(provider.BadRequest):
+		result = "bad_request" // the client's mistake, not a failure
 	default:
 		result = "failed"
 	}

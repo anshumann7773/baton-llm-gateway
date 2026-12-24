@@ -91,6 +91,13 @@ func New(c *config.Config, store limits.Store) (*Server, error) {
 			}
 		}
 	}
+	var targets []string
+	for _, route := range s.routes {
+		for _, t := range route {
+			targets = append(targets, t.Name)
+		}
+	}
+	telemetry.Prepare(sortedKeys(c.Teams), sortedKeys(s.routes), targets)
 	return s, nil
 }
 

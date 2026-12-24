@@ -354,3 +354,44 @@ func TestAdminNeedsItsKey(t *testing.T) {
 		}
 	}
 }
+
+// Prometheus sees only how a counter grows. One that appears together with the
+// first failure would hide it.
+func TestCountersBeginAtZero(t *testing.T) {
+	g := start(t, func(c *config.Config) {
+		c.Teams["counted"] = config.Team{Keys: []config.Key{{Name: "a", SHA256: Hash("counted")}}}
+	})
+	g.fakes["openai"].Set(fake.Faults{Cut: 1})
+	count := func(series string) string {
+		resp, err := g.Client().Get(g.URL + "/metrics")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		page, _ := io.ReadAll(resp.Body)
+		_, after, _ := strings.Cut(string(page), "\n"+series+" ")
+		value, _, _ := strings.Cut(after, "\n")
+		return value
+	}
+	for series, want := range map[string]string{
+		`baton_requests_total{result="failed",route="openai",team="counted"}`:      "1",
+		`baton_requests_total{result="bad_request",route="openai",team="counted"}`: "0",
+		`baton_requests_total{result="answered",route="smart",team="counted"}`:     "0",
+	} {
+		if got := count(series); got != "0" {
+			t.Errorf("%s begins at %q", series, got)
+		}
+		defer func() {
+			if got := count(series); got != want {
+				t.Errorf("%s is %q, want %s", series, got, want)
+			}
+		}()
+	}
+	req, _ := http.NewRequest("POST", g.URL+"/v1/chat/completions", strings.NewReader(`{"model": "openai", "messages": [{"role": "user", "content": "x"}]}`))
+	req.Header.Set("Authorization", "Bearer counted")
+	resp, err := g.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+}
