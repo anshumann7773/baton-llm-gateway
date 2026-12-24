@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/anshumann7773/baton-llm-gateway/internal/chat"
 	"github.com/anshumann7773/baton-llm-gateway/internal/fake"
@@ -381,6 +382,7 @@ func TestSpacesAtTheSeam(t *testing.T) {
 		{"First, we add the two numbers together", "we add the two numbers together and", " and"},
 		{"First, we add the two numbers together", "we add the two numbers together", ""},
 		{"It costs $", "$100.", "100."},
+		{"接力赛是一项团队", "运动。", "运动。"},
 	} {
 		var talk transcript
 		talk.add(chat.Event{Text: test.said})
@@ -393,4 +395,71 @@ func TestSpacesAtTheSeam(t *testing.T) {
 			t.Errorf("%q and %q: got %q, want %q", test.said, test.second, got, test.want)
 		}
 	}
+}
+
+var writings = map[string]string{
+	"markdown": "**Costs.** The plan has *three* parts:\n\n1. **Rent**, which is $1,200 * 12 = $14,400 a year.\n2. **Food**\n   - bread\n   - milk\n\n---\n\nSo the total is **$20,000**.",
+	"code":     "Use this:\n\n```python\ndef __init__(self, *args, **kwargs):\n    self.max_retry_count = args[0] * 2 ** 3\n    for i in range(10):\n        print(i, end=\"\")\n\n\nif __name__ == \"__main__\":\n    main()\n```\n",
+	"Hindi":    "भारत की राजधानी नई दिल्ली है। यह शहर यमुना नदी के किनारे बसा है और यहाँ लाखों लोग रहते हैं।",
+	"Chinese":  "接力赛是一项团队运动。四名运动员依次跑完各自的赛段,并把接力棒交给下一名队员。交接必须在规定的区域内完成。",
+	"emoji":    "Great job! 🎉🎉 You did it 👩‍👩‍👧 and the whole team 🏃‍♀️🏃‍♀️ is proud of you 🥇!",
+	"table":    "| Year | Cost |\n|------|------|\n| 2024 |  100 |\n| 2025 |  100 |\n| 2026 |  100 |\n",
+}
+
+// If the model does as asked, the parts have to fit exactly, wherever the
+// answer was cut.
+func TestExactRepeatFitsExactly(t *testing.T) {
+	for name, whole := range writings {
+		t.Run(name, func(t *testing.T) {
+			for cut := range whole {
+				if cut == 0 {
+					continue
+				}
+				if got := handOver(whole[:cut], func(anchor string) string { return anchor + whole[cut:] }); got != whole {
+					t.Errorf("cut after %q:\n got %q\nwant %q", whole[:cut], got[min(cut, len(got)):], whole[cut:])
+				}
+			}
+		})
+	}
+}
+
+// Letters of one script often begin with the same byte. If the model leaves the
+// path between two of them, the cut must not go through a letter.
+func TestCharactersStayWhole(t *testing.T) {
+	const said = "यह शहर यमुना नदी के किनारे बसा है"
+	want := said + " पास है।"
+	got := handOver(said, func(anchor string) string {
+		return anchor[:strings.Index(anchor, "बसा")] + "पास है।"
+	})
+	if got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}
+
+// Whatever a model says instead, what was said stays, and no character is cut in half.
+func FuzzSeam(f *testing.F) {
+	for _, whole := range writings {
+		f.Add(whole[:len(whole)/2], whole[len(whole)/3:])
+	}
+	f.Fuzz(func(t *testing.T, said, second string) {
+		if !utf8.ValidString(said) || !utf8.ValidString(second) || said == "" {
+			return
+		}
+		got := handOver(said, func(string) string { return second })
+		if !strings.HasPrefix(got, said) || !utf8.ValidString(got) {
+			t.Fatalf("%q", got)
+		}
+	})
+}
+
+// handOver returns the whole answer if a second model gives the rest of it
+// letter by letter.
+func handOver(said string, second func(anchor string) string) string {
+	var talk transcript
+	talk.add(chat.Event{Text: said})
+	s := talk.seam(true, Target{})
+	for _, letter := range second(talk.anchor()) {
+		said += s.join(string(letter))
+	}
+	return said + s.flush()
 }

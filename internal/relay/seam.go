@@ -28,6 +28,9 @@ const (
 // sure is the number of letters from which on a match is no accident.
 const sure = 20
 
+// patience is how many bytes the seam holds back before it takes what it has.
+const patience = 3 * anchorLength
+
 func (t *transcript) seam(continues bool, target Target) *seam {
 	if !continues || target.Model.Prefill {
 		return &seam{}
@@ -41,6 +44,12 @@ func (s *seam) join(text string) string {
 		return text
 	}
 	s.held += text
+	if s.stage == looking {
+		if rest, ok := s.asAsked(); ok {
+			s.stage, s.held = open, ""
+			return rest
+		}
+	}
 	if s.stage == looking && !s.look() {
 		return ""
 	}
@@ -50,18 +59,32 @@ func (s *seam) join(text string) string {
 	return s.flush()
 }
 
+// asAsked returns what follows the last words, if they were repeated exactly.
+func (s *seam) asAsked() (string, bool) {
+	i := strings.Index(s.held, s.anchor)
+	letters, _ := plain(s.anchor)
+	if i < 0 || i > 0 && len(letters) < sure {
+		return "", false
+	}
+	return s.held[i+len(s.anchor):], true
+}
+
 // look searches for the last words, and returns false if more text is needed.
 func (s *seam) look() bool {
 	letters, _ := plain(s.anchor)
 	if end := after(s.held, letters); end > 0 {
+		words := strings.TrimRight(s.anchor, unspoken)
+		if i := strings.LastIndex(s.held, words); i >= 0 && strings.HasPrefix(s.anchor, s.held[i:]) {
+			return false // the marks and spaces at the end may still come
+		}
 		s.held, s.stage = s.held[end:], found
 		return true
 	}
 	if len(letters) < sure { // so few turn up anywhere, so they count only at the start
 		held, _ := plain(s.held)
-		return len(held) >= len(letters)
+		return len(held) >= len(letters) && len(s.held) >= len(s.anchor)
 	}
-	return len(s.held) >= 3*anchorLength
+	return len(s.held) >= patience
 }
 
 // flush gives out what is held back.
@@ -85,7 +108,7 @@ func (s *seam) flush() string {
 		}
 		text = text[end:]
 	}
-	return spaceOnce(s.said, text)
+	return once(s.said, text)
 }
 
 // repeated is the length of the part of text to cut off, because it ends with
@@ -94,7 +117,8 @@ func (s *seam) flush() string {
 // common with "hero".
 func repeated(said, text string) int {
 	letters, ends := plain(said)
-	for n := min(len(letters), len(text)); n >= 2; n-- {
+	text = text[:min(len(text), 2*patience)]
+	for n := min(len(letters), len(text), patience); n >= 2; n-- {
 		start := len(letters) - n
 		if n < sure && start > 0 && ends[start]-ends[start-1] == 1 {
 			continue // the middle of a word
@@ -116,11 +140,14 @@ func strayed(anchor, text string) int {
 	for n < min(len(asked), len(got)) && asked[n] == got[n] {
 		n++
 	}
+	for n > 0 && n < len(got) && !utf8.RuneStart(got[n]) {
+		n-- // two different characters may begin with the same byte
+	}
 	if n < sure {
 		return 0
 	}
 	for i := n; i < len(asked); i++ {
-		if strings.HasPrefix(got[n:], asked[i:]) {
+		if utf8.RuneStart(asked[i]) && strings.HasPrefix(got[n:], asked[i:]) {
 			n += len(asked) - i
 			break
 		}
@@ -143,21 +170,29 @@ func after(text, letters string) int {
 	return ends[i+len(letters)-1]
 }
 
-// plain leaves out spaces and the marks for bold and italics, which models
-// don't repeat reliably. It also returns where each byte ended in the text.
+// unspoken are spaces and the marks for bold and italics. Models don't repeat
+// them reliably.
+const unspoken = " \n\t\r*_"
+
+// plain leaves out what is unspoken. It also returns where each byte ended in the text.
 func plain(text string) (string, []int) {
 	letters := make([]byte, 0, len(text))
 	ends := make([]int, 0, len(text))
 	for i := range len(text) {
-		if !strings.ContainsRune(" \n\t\r*_", rune(text[i])) {
+		if strings.IndexByte(unspoken, text[i]) < 0 {
 			letters, ends = append(letters, text[i]), append(ends, i+1)
 		}
 	}
 	return string(letters), ends
 }
 
-// spaceOnce keeps the space around the seam from being there twice.
-func spaceOnce(said, text string) string {
+// once keeps marks and spaces around the seam from being there twice.
+func once(said, text string) string {
+	if marks := strings.TrimSpace(said[len(strings.TrimRight(said, unspoken)):]); marks != "" {
+		if rest, ok := strings.CutPrefix(strings.TrimLeft(text, " "), marks); ok {
+			text = rest
+		}
+	}
 	spaces := said[len(strings.TrimRightFunc(said, unicode.IsSpace)):]
 	for i := range spaces {
 		if rest, ok := strings.CutPrefix(text, spaces[i:]); ok {
@@ -170,14 +205,17 @@ func spaceOnce(said, text string) string {
 	return text
 }
 
-// space separates two texts that have no words in common, if necessary.
+// space separates two texts that have no words in common, if necessary. Some
+// languages put no spaces between words.
 func space(said, text string) string {
 	before, _ := utf8.DecodeLastRuneInString(said)
 	first, _ := utf8.DecodeRuneInString(text)
 	if unicode.IsSpace(before) {
 		return strings.TrimLeft(text, " ")
 	}
-	if unicode.IsLetter(before) && unicode.IsLetter(first) || strings.ContainsRune(".,;:!?", before) && !unicode.IsSpace(first) {
+	word := unicode.IsLetter(before) || unicode.IsMark(before)
+	if word && unicode.IsLetter(first) && !unicode.In(first, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Thai) ||
+		strings.ContainsRune(".,;:!?", before) && !unicode.IsSpace(first) {
 		return " " + text
 	}
 	if unicode.IsSymbol(before) && before == first { // "$" and "$100"
