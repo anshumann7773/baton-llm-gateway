@@ -88,6 +88,7 @@ func (p openAI) Stream(ctx context.Context, model Model, req *chat.Request) iter
 				if req.LongCache() {
 					usage.CacheWrite, usage.CacheWriteLong = 0, written
 				}
+				usage = usage.Plausible()
 				if !yield(chat.Event{Usage: &usage}, nil) {
 					return
 				}

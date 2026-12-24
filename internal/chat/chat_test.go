@@ -22,6 +22,32 @@ func TestDearerOptionsAreRefused(t *testing.T) {
 	}
 }
 
+// What can't work is refused at once, with a reason, before a provider is asked.
+func TestMistakesAreNamed(t *testing.T) {
+	const user = `"messages": [{"role": "user", "content": "x"}]`
+	for _, test := range []struct {
+		parse      func([]byte) (*Request, StreamWish, error)
+		body, want string
+	}{
+		{ParseOpenAI, `{` + user + `}`, "model is missing"},
+		{ParseOpenAI, `{"model": "m", "messages": []}`, "messages is empty"},
+		{ParseOpenAI, `{"model": "m", "messages": [{"role": "boss", "content": "x"}]}`, `messages[0]: unknown role "boss"`},
+		{ParseOpenAI, `{"model": "m", "max_tokens": -1, ` + user + `}`, "max_tokens must be positive"},
+		{ParseAnthropic, `{"model": "m", "max_tokens": -1, ` + user + `}`, "max_tokens must be positive"},
+		{ParseOpenAI, `{"model": "m", "n": 2, ` + user + `}`, "n must be 1"},
+		{ParseOpenAI, `{"model": "m", "stop": 5, ` + user + `}`, "stop: must be"},
+		{ParseOpenAI, `{"model": "m", "tools": [{"type": "function"}], ` + user + `}`, "tools[0] has no name"},
+		{ParseAnthropic, `{"model": "m", "tools": [{"input_schema": {}}], ` + user + `}`, "tools[0] has no name"},
+		{ParseOpenAI, `{"model": "m", "tool_choice": "banana", ` + user + `}`, `tool_choice can't be "banana"`},
+		{ParseAnthropic, `{"model": "m", "tool_choice": {"type": "banana"}, ` + user + `}`, `tool_choice of type "banana"`},
+		{ParseAnthropic, `{"model": "m", "messages": [{"role": "user", "content": [{"type": "video"}]}]}`, `content of type "video"`},
+	} {
+		if _, _, err := test.parse([]byte(test.body)); err == nil || !strings.Contains(err.Error(), test.want) {
+			t.Errorf("%s: %v, want %s", test.body, err, test.want)
+		}
+	}
+}
+
 func TestMostInput(t *testing.T) {
 	const image = `{"type": "image_url", "image_url": {"url": "https://example.com/a.png", "detail": "low"}}`
 	const start, end = `{"model": "m", "messages": [{"role": "user", "content": [`, `]}]`

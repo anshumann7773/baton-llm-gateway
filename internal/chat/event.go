@@ -33,6 +33,15 @@ type Usage struct {
 	Output         int `json:"output"`
 }
 
+// Plausible corrects counts that can't be true. Otherwise a provider that
+// counts below zero would give a team money back.
+func (u Usage) Plausible() Usage {
+	for _, n := range []*int{&u.Input, &u.CacheRead, &u.CacheWrite, &u.CacheWriteLong, &u.Output} {
+		*n = min(max(0, *n), 1e9)
+	}
+	return u
+}
+
 func (u Usage) AllInput() int { return u.Input + u.CacheRead + u.CacheWrite + u.CacheWriteLong }
 func (u Usage) Total() int    { return u.AllInput() + u.Output }
 

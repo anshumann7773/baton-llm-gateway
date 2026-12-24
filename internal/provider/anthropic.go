@@ -119,6 +119,7 @@ func (u anthropicUsage) addTo(total *chat.Usage) {
 		}
 		total.CacheWrite = *u.CacheCreationInputTokens - total.CacheWriteLong
 	}
+	*total = total.Plausible()
 }
 
 func anthropicFinish(reason string) chat.Finish {

@@ -99,8 +99,12 @@ func ParseAnthropic(body []byte) (*Request, StreamWish, error) {
 	}
 	if c := in.ToolChoice; c != nil {
 		mode := c.Type
-		if mode == "any" {
+		switch mode {
+		case "auto", "none", "tool":
+		case "any":
 			mode = "required"
+		default:
+			return nil, StreamWish{}, fmt.Errorf("tool_choice of type %q is not supported", mode)
 		}
 		out.ToolChoice = ToolChoice{Mode: mode, Name: c.Name, NoParallel: c.DisableParallelToolUse}
 	}

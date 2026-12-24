@@ -77,6 +77,9 @@ func ParseOpenAI(body []byte) (*Request, StreamWish, error) {
 	if in.N != nil && *in.N != 1 {
 		return nil, StreamWish{}, fmt.Errorf("n must be 1")
 	}
+	if in.MaxTokens < 0 || in.MaxCompletionTokens < 0 {
+		return nil, StreamWish{}, errTooFew
+	}
 	out := &Request{
 		Route:     in.Model,
 		MaxTokens: max(in.MaxTokens, in.MaxCompletionTokens),
@@ -197,6 +200,9 @@ func openAIToolChoice(raw json.RawMessage) (ToolChoice, error) {
 	}
 	var mode string
 	if json.Unmarshal(raw, &mode) == nil {
+		if mode != "auto" && mode != "none" && mode != "required" {
+			return ToolChoice{}, fmt.Errorf("tool_choice can't be %q", mode)
+		}
 		return ToolChoice{Mode: mode}, nil
 	}
 	var named struct {

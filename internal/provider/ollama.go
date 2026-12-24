@@ -83,7 +83,7 @@ func (p ollama) Stream(ctx context.Context, model Model, req *chat.Request) iter
 				}
 			}
 			if line.Done {
-				usage := chat.Usage{Input: line.PromptEvalCount, Output: line.EvalCount}
+				usage := chat.Usage{Input: line.PromptEvalCount, Output: line.EvalCount}.Plausible()
 				if !yield(chat.Event{Usage: &usage}, nil) {
 					return
 				}

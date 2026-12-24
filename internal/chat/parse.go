@@ -7,6 +7,8 @@ import (
 	"slices"
 )
 
+var errTooFew = errors.New("max_tokens must be positive")
+
 func (r *Request) check() error {
 	switch {
 	case r.Route == "":
@@ -14,7 +16,12 @@ func (r *Request) check() error {
 	case len(r.Messages) == 0:
 		return errors.New("messages is empty")
 	case r.MaxTokens < 0:
-		return errors.New("max_tokens must be positive")
+		return errTooFew
+	}
+	for i, t := range r.Tools {
+		if t.Name == "" && t.Raw == nil {
+			return fmt.Errorf("tools[%d] has no name", i)
+		}
 	}
 	for name, usual := range usualPrice {
 		var value string
